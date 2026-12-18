@@ -6,8 +6,6 @@ description: Telefonate fatte da un assistente vocale (Gemini Live) con la linea
 arch:
   - aarch64
   - amd64
-startup: application
-boot: auto
 init: false
 host_network: true
 options:
