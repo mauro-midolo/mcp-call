@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.5
+
+- Numeri dettati piano: l'assistente detta i numeri di telefono una cifra alla volta,
+  a gruppi di tre o quattro con una pausa, aspetta un cenno e offre di ripeterli.
+  Il `telefono_richiamata` arriva nelle istruzioni già diviso in gruppi e scritto
+  come va pronunciato ("tre, quattro, zero... nove, tre, uno... cinque, uno, nove, sei").
+
 ## 0.3.4
 
 - Telefonate più naturali: l'assistente non fa più il riepilogo di tutti i dati prima

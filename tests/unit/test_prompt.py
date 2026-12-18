@@ -68,3 +68,15 @@ def test_istruzioni_senza_riepiloghi_meccanici():
     testo = costruisci_istruzioni({"obiettivo": "Prenotare"}, [], "Mauro", "")
     assert "ripeti i dati importanti" not in testo
     assert "Non fare riepiloghi" in testo
+
+
+def test_numero_dettato_a_gruppi():
+    from prompt import gruppi_numero, numero_da_dettare
+    assert gruppi_numero("3409315196") == ["340", "931", "5196"]
+    assert gruppi_numero("+39 340 931 5196") == ["+39", "340", "931", "5196"]
+    assert gruppi_numero("051 1234567") == ["051", "123", "4567"]
+    assert gruppi_numero("051123456") == ["051", "123", "456"]
+    assert numero_da_dettare("3409315196") == "tre, quattro, zero... nove, tre, uno... cinque, uno, nove, sei"
+    testo = costruisci_istruzioni({"obiettivo": "x"}, [], "Mauro", "3409315196")
+    assert "340 931 5196" in testo and "tre, quattro, zero..." in testo
+    assert "una cifra alla volta" in testo

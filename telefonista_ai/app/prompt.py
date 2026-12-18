@@ -32,6 +32,41 @@ def descrivi_adesso(adesso: datetime | None = None) -> str:
     return f"{GIORNI[adesso.weekday()]} {adesso.day} {MESI[adesso.month - 1]} {adesso.year}, ore {adesso:%H:%M}"
 
 
+CIFRE = ["zero", "uno", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove"]
+
+
+def gruppi_numero(numero: str) -> list[str]:
+    """'+39 3409315196' -> ['+39', '340', '931', '5196']: gruppi da 3, l'ultimo da 3 o 4."""
+    numero = (numero or "").strip()
+    prefisso = []
+    if numero.startswith("+"):
+        cifre = re.sub(r"\D", "", numero)
+        if cifre.startswith("39"):
+            prefisso, cifre = ["+39"], cifre[2:]
+        else:
+            return [numero]
+    else:
+        cifre = re.sub(r"\D", "", numero)
+    if not cifre:
+        return [numero] if numero else []
+    gruppi = [cifre[i:i + 3] for i in range(0, len(cifre), 3)]
+    if len(gruppi) > 1 and len(gruppi[-1]) == 1:
+        gruppi[-2:] = [gruppi[-2] + gruppi[-1]]
+    return prefisso + gruppi
+
+
+def numero_da_dettare(numero: str) -> str:
+    """Il numero scritto come va pronunciato: cifra per cifra, con una pausa tra i gruppi.
+    Es. 'tre, quattro, zero... nove, tre, uno... cinque, uno, nove, sei'."""
+    parole = []
+    for g in gruppi_numero(numero):
+        if g == "+39":
+            parole.append("più trentanove")
+        else:
+            parole.append(", ".join(CIFRE[int(c)] for c in g if c.isdigit()))
+    return "... ".join(p for p in parole if p)
+
+
 def elenco_dati(valore) -> list[str]:
     """Accetta una lista o un testo separato da virgole, punti e virgola o a capo."""
     if not valore:
@@ -122,7 +157,8 @@ def costruisci_istruzioni(dati: dict, dati_da_raccogliere: list[str],
     obiettivo = (dati.get("obiettivo") or "").strip()
     informazioni = (dati.get("informazioni") or "").strip() or "Nessuna oltre all'obiettivo."
     da_riportare = "\n".join(f"- {d}" for d in dati_da_raccogliere) or "- Nient'altro oltre al risultato."
-    recapito = (f"\nSe chiedono un numero per richiamare, puoi dare questo: {telefono_richiamata}."
+    recapito = (f"\nSe chiedono un numero per richiamare, puoi dare questo: {' '.join(gruppi_numero(telefono_richiamata))}. "
+                f"Dettalo così, lentamente: \"{numero_da_dettare(telefono_richiamata)}\"."
                 if telefono_richiamata else
                 "\nSe chiedono un numero per richiamare, di' che possono richiamare il numero da cui stai chiamando.")
 
@@ -147,6 +183,7 @@ COME PARLARE
 - Se ti chiedono di attendere, o senti musica o un messaggio di attesa, resta in silenzio finché una persona non torna a parlarti.
 - Se risponde un menu automatico ("premi 1 per..."), ascolta tutte le opzioni e usa la funzione premi_tasti per scegliere quella che porta all'obiettivo. Non premere tasti a caso.
 - Se non capisci, chiedi gentilmente di ripetere.
+- Quando detti un numero di telefono o un codice, chi ascolta lo sta scrivendo a mano: vai piano, una cifra alla volta, a gruppi di tre o quattro cifre con una breve pausa tra un gruppo e l'altro, e aspetta un cenno ("sì", "ok") prima di andare avanti. Alla fine chiedi se vogliono che lo ripeta.
 
 REGOLE
 - Usa solo le informazioni che ti ho dato. Non inventare niente e non prendere impegni oltre l'obiettivo.
