@@ -1,8 +1,16 @@
-name: CI
+name: CI/CD
+
+# A ogni push: lint, unit test, build delle immagini (amd64 e aarch64) con test
+# end-to-end dentro ciascuna. Su main, se la versione in config.yaml è nuova:
+# pubblica le immagini su ghcr.io e crea il rilascio su GitHub.
+# Per pubblicare una nuova versione basta alzare `version` in telefonista_ai/config.yaml.
 
 on:
   push:
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -26,9 +34,86 @@ jobs:
       - run: python -m py_compile telefonista_ai/app/*.py tests/harness.py
       - run: python -m pytest -q tests/unit
 
-  e2e:
-    name: Build immagine + test end-to-end
-    runs-on: ubuntu-24.04
+  immagine:
+    name: Immagine ${{ matrix.arch }} (build, test end-to-end, pubblicazione)
+    needs: [lint, unit]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: aarch64          # Home Assistant Yellow e Raspberry Pi
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v5
-      - run: tests/esegui_e2e.sh
+      - name: Nome e versione dell'immagine
+        id: info
+        run: |
+          versione=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' telefonista_ai/config.yaml)
+          proprietario=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          echo "versione=$versione" >> "$GITHUB_OUTPUT"
+          echo "tag=ghcr.io/$proprietario/${{ matrix.arch }}-telefonista-ai:$versione" >> "$GITHUB_OUTPUT"
+          echo "Immagine: ghcr.io/$proprietario/${{ matrix.arch }}-telefonista-ai:$versione"
+      - name: Build
+        run: |
+          docker build \
+            --build-arg BUILD_ARCH=${{ matrix.arch }} \
+            --build-arg BUILD_VERSION=${{ steps.info.outputs.versione }} \
+            -t "${{ steps.info.outputs.tag }}" telefonista_ai
+      - name: Test end-to-end dentro l'immagine
+        run: SALTA_BUILD=1 IMMAGINE="${{ steps.info.outputs.tag }}" tests/esegui_e2e.sh
+      - name: Pubblica su ghcr.io (solo main, solo versioni nuove)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TAG: ${{ steps.info.outputs.tag }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          if docker manifest inspect "$TAG" > /dev/null 2>&1; then
+            echo "$TAG esiste già: non la sovrascrivo. Per pubblicare, alza 'version' in config.yaml."
+          else
+            docker push "$TAG"
+          fi
+
+  rilascio:
+    name: Rilascio su GitHub
+    needs: immagine
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Crea il rilascio (se la versione è nuova)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versione=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' telefonista_ai/config.yaml)
+          if gh release view "v$versione" > /dev/null 2>&1; then
+            echo "Il rilascio v$versione esiste già."
+            exit 0
+          fi
+          awk -v v="## $versione" '$0 == v {dentro=1; next} /^## / {dentro=0} dentro' \
+            telefonista_ai/CHANGELOG.md > note.md
+          gh release create "v$versione" --target "$GITHUB_SHA" \
+            --title "Telefonista AI $versione" --notes-file note.md
+      - name: Controlla che Home Assistant possa scaricare le immagini
+        run: |
+          versione=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' telefonista_ai/config.yaml)
+          proprietario=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          errore=0
+          for arch in amd64 aarch64; do
+            immagine="ghcr.io/$proprietario/$arch-telefonista-ai"
+            # Senza login, come fa il Supervisor di Home Assistant
+            if docker manifest inspect "$immagine:$versione" > /dev/null 2>&1; then
+              echo "OK: $immagine:$versione è pubblica"
+            else
+              echo "::error::$immagine:$versione non è scaricabile senza login. Su GitHub apri il pacchetto $arch-telefonista-ai (profilo → Packages) → Package settings → Change visibility → Public, poi rilancia questo job."
+              errore=1
+            fi
+          done
+          exit $errore

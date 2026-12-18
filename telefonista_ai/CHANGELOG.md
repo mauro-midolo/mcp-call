@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Immagini già pronte su ghcr.io per amd64 e aarch64 (Yellow): Home Assistant le scarica
+  invece di costruirle, e l'installazione passa da 10-20 minuti a uno o due.
+- La CI costruisce le immagini su runner nativi, esegue il test end-to-end dentro
+  ciascuna e le pubblica da main solo per le versioni nuove, con il rilascio su GitHub.
+
 ## 0.3.0
 
 - Endpoint MCP spostato su `/telefonista-ai/mcp` (sempre sulla porta dedicata 8098,

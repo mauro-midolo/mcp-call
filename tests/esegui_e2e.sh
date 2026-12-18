@@ -5,7 +5,10 @@ set -euo pipefail
 RADICE="$(cd "$(dirname "$0")/.." && pwd)"
 IMMAGINE="${IMMAGINE:-telefonista-ai:test}"
 
-docker build -t "$IMMAGINE" "$RADICE/telefonista_ai"
+# SALTA_BUILD=1 usa un'immagine già costruita (la CI la costruisce una volta e poi la pubblica)
+if [ -z "${SALTA_BUILD:-}" ]; then
+  docker build -t "$IMMAGINE" "$RADICE/telefonista_ai"
+fi
 docker run --rm -v "$RADICE:/src:ro" "$IMMAGINE" sh -c '
   /opt/venv/bin/pip install --quiet --no-cache-dir "mcp>=2,<3" &&
   cd /tmp && /opt/venv/bin/python -u /src/tests/harness.py'

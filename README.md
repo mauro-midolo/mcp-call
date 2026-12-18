@@ -24,7 +24,8 @@ Muse ──MCP (Tailscale, token Bearer)──► add-on sullo Yellow
 
 Impostazioni → Componenti aggiuntivi → Store → ⋮ → Repository → aggiungi
 `https://github.com/mauro-midolo/mcp-call`, poi installa **Telefonista AI**.
-La prima installazione costruisce l'immagine sullo Yellow (10–20 minuti).
+Home Assistant scarica l'immagine già pronta da `ghcr.io` (amd64 o aarch64), senza costruirla
+sullo Yellow: l'installazione richiede uno o due minuti.
 Configurazione e uso: [`telefonista_ai/DOCS.md`](telefonista_ai/DOCS.md).
 
 ## Sviluppo
@@ -34,4 +35,8 @@ Configurazione e uso: [`telefonista_ai/DOCS.md`](telefonista_ai/DOCS.md).
 - `tests/esegui_e2e.sh`: costruisce l'immagine dell'add-on e ci esegue dentro un test
   end-to-end con Asterisk reale, un FRITZ!Box finto (un secondo Asterisk con eco), un
   Gemini finto e il client MCP ufficiale. Serve Docker.
-- La CI su GitHub Actions esegue lint dell'add-on, unit test ed end-to-end a ogni push.
+- La CI su GitHub Actions esegue a ogni push lint, unit test, build delle immagini amd64 e
+  aarch64 (su runner nativi) e il test end-to-end dentro ciascuna.
+- **Nuova versione:** alza `version` in `telefonista_ai/config.yaml`, aggiungi la voce nel
+  CHANGELOG e fai push su `main`. La CI pubblica le immagini su `ghcr.io` e crea il rilascio
+  `v<versione>` su GitHub. Una versione già pubblicata non viene mai sovrascritta.

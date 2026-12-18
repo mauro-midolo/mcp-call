@@ -16,3 +16,16 @@ RUN python3 -m venv /opt/venv \
 COPY app /app
 WORKDIR /app
 CMD ["/opt/venv/bin/python", "/app/main.py"]
+
+# Etichette per Home Assistant e per collegare l'immagine al repository su GitHub.
+# BUILD_ARCH e BUILD_VERSION li passano sia il Supervisor sia la CI.
+ARG BUILD_ARCH=amd64
+ARG BUILD_VERSION=dev
+LABEL io.hass.type="addon" \
+      io.hass.name="Telefonista AI" \
+      io.hass.arch="${BUILD_ARCH}" \
+      io.hass.version="${BUILD_VERSION}" \
+      org.opencontainers.image.title="Telefonista AI" \
+      org.opencontainers.image.description="Add-on di Home Assistant: telefonate con Gemini Live dalla linea del FRITZ!Box" \
+      org.opencontainers.image.source="https://github.com/mauro-midolo/mcp-call" \
+      org.opencontainers.image.version="${BUILD_VERSION}"
