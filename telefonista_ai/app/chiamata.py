@@ -10,6 +10,7 @@ from datetime import datetime
 
 import numpy as np
 import soxr
+from websockets.exceptions import ConnectionClosed
 from google.genai import types
 
 import audiosocket as aso
@@ -247,6 +248,9 @@ class Chiamata:
                     break
         except (asyncio.IncompleteReadError, ConnectionError):
             pass
+        except ConnectionClosed:
+            # La sessione Gemini si è chiusa (fine chiamata) mentre arrivava l'ultimo audio
+            log.debug("[%s] Sessione Gemini chiusa: smetto di inoltrare l'audio", self.id[:8])
         except Exception:  # noqa: BLE001
             log.exception("[%s] Errore nell'audio in arrivo", self.id[:8])
         finally:

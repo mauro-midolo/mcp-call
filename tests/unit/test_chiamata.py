@@ -43,3 +43,32 @@ def test_premi_tasti_filtra_e_usa_il_canale(monkeypatch):
     asyncio.run(prova())
     assert [c["Digit"] for _, c in ami.azioni] == ["1", "2", "#"]
     assert {c["Channel"] for _, c in ami.azioni} == {"Local/051123456@telefonista-uscita-00000001;1"}
+
+
+def test_audio_dopo_la_chiusura_della_sessione_non_e_un_errore(caplog):
+    import audiosocket as aso
+    from websockets.exceptions import ConnectionClosedOK
+    from websockets.frames import Close
+
+    class SessioneChiusa:
+        async def send_realtime_input(self, **_):
+            raise ConnectionClosedOK(Close(1000, ""), Close(1000, ""), True)
+
+    class WriterFinto:
+        def write(self, _):
+            pass
+
+        def close(self):
+            pass
+
+    async def prova():
+        ch = nuova(AMIFinto())
+        ch._sessione = SessioneChiusa()
+        reader = asyncio.StreamReader()
+        reader.feed_data(aso.frame(aso.TIPO_AUDIO, b"\x10\x27" * 1000))
+        reader.feed_eof()
+        await ch.gestisci_audiosocket(reader, WriterFinto())
+
+    with caplog.at_level("INFO", logger="telefonista.chiamata"):
+        asyncio.run(prova())
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]

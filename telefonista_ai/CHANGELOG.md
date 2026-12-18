@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.7
+
+- Tolto il falso `ERROR Errore nell'audio in arrivo` a fine telefonata: arrivava
+  quando l'ultimo pezzo di audio trovava la sessione Gemini già chiusa.
+
 ## 0.3.6
 
 - Prenotazioni e appuntamenti contano solo se l'altra persona li conferma in modo
