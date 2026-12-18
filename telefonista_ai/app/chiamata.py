@@ -1,6 +1,7 @@
 """Una telefonata: Asterisk (AudioSocket) <-> Gemini Live."""
 import asyncio
 import logging
+import os
 import re
 import time
 import uuid
@@ -18,7 +19,9 @@ log = logging.getLogger("telefonista.chiamata")
 
 BYTE_16K_PER_INVIO = 1280      # 40 ms di audio a 16 kHz verso Gemini
 BUFFER_AVVIO = 1600            # 100 ms di audio a 8 kHz prima di iniziare a parlare
-SILENZIO_MASSIMO = 60          # secondi senza voce prima di riattaccare
+# Secondi senza voce né suono prima di riattaccare. La musica d'attesa conta come suono.
+SILENZIO_MASSIMO = int(os.environ.get("SILENZIO_MASSIMO", "90"))
+SOGLIA_SUONO = 300             # RMS (PCM 16 bit) sopra cui l'audio in arrivo non è silenzio di linea
 ATTESA_PRIMA_PAROLA = 4        # secondi di silenzio dopo la risposta prima di salutare
 
 ESITI_DIAL = {
@@ -35,6 +38,13 @@ MOTIVI_ORIGINATE = {0: "CHANUNAVAIL", 1: "NOANSWER", 5: "BUSY", 8: "CONGESTION"}
 def apri_sessione(client, modello: str, config: types.LiveConnectConfig):
     """Separata per poterla sostituire nei test."""
     return client.aio.live.connect(model=modello, config=config)
+
+
+def livello_audio(campioni: np.ndarray) -> float:
+    """RMS di un pezzo di PCM a 16 bit."""
+    if not campioni.size:
+        return 0.0
+    return float(np.sqrt(np.mean(campioni.astype(np.float32) ** 2)))
 
 
 def _descrivi_errore(e: BaseException) -> str:
@@ -62,6 +72,7 @@ class Chiamata:
         self.dialstatus: str | None = None
         self.causa: str | None = None
         self.motivo_chiusura: str | None = None
+        self.canale: str | None = None    # canale Asterisk della chiamata (per i toni DTMF)
         self.trascrizione: list[list[str]] = []
         self.dati_da_raccogliere = elenco_dati(dati.get("dati_da_raccogliere"))
         self._strumenti, self._etichette = costruisci_strumenti(self.dati_da_raccogliere)
@@ -168,8 +179,11 @@ class Chiamata:
         if not self._collegata.is_set():
             self.chiudi(f"dial_{dialstatus or 'sconosciuto'}")
 
-    def segnala_originate(self, risposta: str, motivo: int) -> None:
-        if risposta == "Success" or self._collegata.is_set():
+    def segnala_originate(self, risposta: str, motivo: int, canale: str = "") -> None:
+        if risposta == "Success":
+            self.canale = canale or self.canale
+            return
+        if self._collegata.is_set():
             return
 
         async def piu_tardi():
@@ -192,6 +206,8 @@ class Chiamata:
                 tipo, dati = await aso.leggi_frame(reader)
                 if tipo == aso.TIPO_AUDIO:
                     campioni = np.frombuffer(dati[: len(dati) // 2 * 2], dtype="<i2")
+                    if livello_audio(campioni) > SOGLIA_SUONO:
+                        self._ultima_attivita = time.monotonic()  # voce, musica d'attesa, menu
                     pcm16 = self._rs_ingresso.resample_chunk(campioni)
                     da_inviare += pcm16.astype("<i2").tobytes()
                     if len(da_inviare) >= BYTE_16K_PER_INVIO:
@@ -273,8 +289,12 @@ class Chiamata:
             argomenti = dict(fc.args or {})
             if fc.name == "salva_esito":
                 self.esito = argomenti
-                log.info("[%s] Esito salvato: %s", self.id[:8], argomenti)
+                log.info("[%s] Esito salvato (obiettivo raggiunto: %s)", self.id[:8],
+                         "sì" if argomenti.get("obiettivo_raggiunto") else "no")
+                log.debug("[%s] Esito: %s", self.id[:8], argomenti)
                 risultato = {"risultato": "salvato"}
+            elif fc.name == "premi_tasti":
+                risultato = await self._premi_tasti(argomenti.get("tasti"))
             elif fc.name == "termina_chiamata":
                 risultato = {"risultato": "ok"}
                 asyncio.create_task(self._chiudi_dopo_saluto())
@@ -282,6 +302,22 @@ class Chiamata:
                 risultato = {"errore": "funzione sconosciuta"}
             risposte.append(types.FunctionResponse(id=fc.id, name=fc.name, response=risultato))
         await self._sessione.send_tool_response(function_responses=risposte)
+
+    async def _premi_tasti(self, tasti) -> dict:
+        cifre = re.sub(r"[^0-9*#]", "", str(tasti or ""))[:20]
+        if not cifre:
+            return {"errore": "Nessun tasto valido: usa solo le cifre 0-9, * e #."}
+        if not self.canale:
+            return {"errore": "La linea non è ancora collegata: riprova tra poco."}
+        log.info("[%s] Premo i tasti %s", self.id[:8], cifre)
+        log.debug("[%s] Toni DTMF sul canale %s", self.id[:8], self.canale)
+        for cifra in cifre:
+            risposta = await self.ami.azione("PlayDTMF", Channel=self.canale, Digit=cifra, Duration="250")
+            if risposta.get("Response") != "Success":
+                return {"errore": f"Il tasto {cifra} non è stato inviato: {risposta.get('Message')}"}
+            await asyncio.sleep(0.4)
+        self._ultima_attivita = time.monotonic()
+        return {"risultato": f"Tasti premuti: {cifre}. Ascolta cosa succede."}
 
     async def _chiudi_dopo_saluto(self) -> None:
         limite = time.monotonic() + 12
@@ -414,6 +450,7 @@ class Chiamata:
             "durata_conversazione_secondi": (round((self.fine or time.time()) - self.inizio_conversazione)
                                              if self.inizio_conversazione else 0),
             "creata": datetime.fromtimestamp(self.creata).isoformat(timespec="seconds"),
+            "motivo_chiusura": self.motivo_chiusura,
             "errore": self.errore,
         }
         if self.stato == "in_corso":

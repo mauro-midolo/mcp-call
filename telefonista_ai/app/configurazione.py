@@ -102,55 +102,69 @@ def scrivi_config_asterisk(o: Opzioni, fritz_ip: str, mio_ip: str) -> str:
     utente = _escape(o.sip_utente)
     password = _escape(o.sip_password)
     rtp_fine = o.porta_rtp_inizio + 100
+    dettagli = o.livello_log == "DEBUG"
+    verbose = 3 if dettagli else 0
+    console = "notice,warning,error,verbose" if dettagli else "notice,warning,error"
 
     file = {
-        "asterisk.conf": """[options]
-verbose = 3
+        "asterisk.conf": f"""[options]
+verbose = {verbose}
 documentation_language = en_US
 """,
         "modules.conf": """[modules]
-autoload = yes
-noload => chan_iax2.so
-noload => chan_mgcp.so
-noload => chan_skinny.so
-noload => chan_unistim.so
-noload => chan_ooh323.so
-noload => chan_dahdi.so
-noload => chan_motif.so
-noload => chan_console.so
-noload => chan_alsa.so
-noload => chan_oss.so
-noload => res_phoneprov.so
-noload => res_pjsip_phoneprov_provider.so
-noload => res_xmpp.so
-noload => res_hep.so
-noload => res_hep_pjsip.so
-noload => res_hep_rtcp.so
-noload => cdr_radius.so
-noload => cel_radius.so
-noload => res_snmp.so
-noload => res_calendar.so
-noload => res_calendar_caldav.so
-noload => res_calendar_exchange.so
-noload => res_calendar_icalendar.so
-noload => res_calendar_ews.so
-noload => res_config_ldap.so
-noload => res_config_pgsql.so
-noload => res_config_mysql.so
-noload => cdr_pgsql.so
-noload => cel_pgsql.so
-noload => res_stasis_test.so
-noload => pbx_dundi.so
-noload => pbx_lua.so
-noload => pbx_ael.so
-noload => res_pjsip_notify.so
+; Solo i moduli che servono: meno memoria e nessun avviso per configurazioni mancanti.
+autoload = no
+load => res_timing_timerfd.so
+load => res_pjproject.so
+load => res_sorcery_config.so
+load => res_sorcery_memory.so
+load => res_sorcery_astdb.so
+load => res_pjsip.so
+load => res_pjsip_session.so
+load => res_pjsip_pubsub.so
+load => chan_pjsip.so
+load => res_pjsip_authenticator_digest.so
+load => res_pjsip_outbound_authenticator_digest.so
+load => res_pjsip_outbound_registration.so
+load => res_pjsip_endpoint_identifier_ip.so
+load => res_pjsip_endpoint_identifier_user.so
+load => res_pjsip_sdp_rtp.so
+load => res_pjsip_nat.so
+load => res_pjsip_caller_id.so
+load => res_pjsip_dtmf_info.so
+load => res_pjsip_rfc3326.so
+load => res_pjsip_logger.so
+load => res_rtp_asterisk.so
+load => codec_alaw.so
+load => codec_ulaw.so
+load => bridge_simple.so
+load => bridge_native_rtp.so
+load => pbx_config.so
+load => app_dial.so
+load => app_stack.so
+load => app_system.so
+load => app_senddtmf.so
+load => func_channel.so
+load => app_audiosocket.so
+load => res_audiosocket.so
 """,
         "ari.conf": """[general]
 enabled = no
 """,
-        "logger.conf": """[general]
+        # File minimi: senza, Asterisk scrive un avviso per ciascuno a ogni avvio.
+        "cdr.conf": "[general]\nenable = no\n",
+        "cel.conf": "[general]\nenable = no\n",
+        "features.conf": "[general]\n",
+        "udptl.conf": "[general]\n",
+        "acl.conf": "",
+        "ccss.conf": "[general]\n",
+        "pjproject.conf": "",
+        "indications.conf": "[general]\ncountry = it\n\n[it]\ndescription = Italia\n"
+                            "ringcadence = 1000,4000\ndial = 425\nbusy = 425/500,0/500\n"
+                            "ring = 425/1000,0/4000\ncongestion = 425/200,0/200\n",
+        "logger.conf": f"""[general]
 [logfiles]
-console => notice,warning,error,verbose
+console => {console}
 """,
         "rtp.conf": f"""[general]
 rtpstart = {o.porta_rtp_inizio}

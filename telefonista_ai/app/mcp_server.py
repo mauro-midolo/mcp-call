@@ -13,7 +13,9 @@ from aiohttp import web
 log = logging.getLogger("telefonista.mcp")
 
 VERSIONI = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
-VERSIONE_SERVER = "0.2.0"
+VERSIONE_SERVER = "0.3.0"
+# Percorso con il nome del servizio, sulla porta dedicata (mai sul percorso principale di Home Assistant).
+PERCORSO = "/telefonista-ai/mcp"
 
 ISTRUZIONI = (
     "Questo server fa telefonare un assistente vocale dalla linea fissa di casa di Mauro. "
@@ -180,6 +182,6 @@ def _errore(id_, codice: int, messaggio: str) -> dict:
 def crea_app(servizio, token: str) -> web.Application:
     server = ServerMCP(servizio, token)
     app = web.Application()
-    app.router.add_route("*", "/mcp", server.gestisci)
-    app.router.add_route("*", "/mcp/", server.gestisci)
+    app.router.add_route("*", PERCORSO, server.gestisci)
+    app.router.add_route("*", PERCORSO + "/", server.gestisci)
     return app

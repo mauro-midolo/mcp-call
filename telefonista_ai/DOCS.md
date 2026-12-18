@@ -1,9 +1,15 @@
 # Telefonista AI
 
+> Progetto in fase di sviluppo: non ancora provato con un FRITZ!Box e una linea veri.
+
 Un assistente vocale (Gemini Live, piano gratuito) telefona dalla linea fissa del
 FRITZ!Box, svolge un compito (prenotazioni, informazioni, appuntamenti) e
 restituisce un esito con i dati richiesti. Si comanda da Muse o da qualunque
 client MCP, oppure da Home Assistant con `rest_command`.
+
+Durante la telefonata l'assistente conosce data e ora (per capire "domani" o
+"sabato"), resta in linea se lo mettono in attesa con la musica e sa scegliere nei
+menu automatici ("premi 1 per…") premendo i tasti del telefono.
 
 Limiti voluti: solo numeri italiani fissi (0…) e cellulari (3…), una telefonata
 alla volta, durata massima configurabile, mai pagamenti o dati di carte.
@@ -42,7 +48,9 @@ Dopo l'avvio, nella scheda **Log** deve comparire
 
 ## Uso con Muse (MCP)
 
-- Endpoint: `http://<host di Home Assistant>:8098/mcp` (Streamable HTTP).
+- Endpoint: `http://<host di Home Assistant>:8098/telefonista-ai/mcp` (Streamable HTTP).
+  È su una porta dedicata, separata da quella di Home Assistant (8123): non passa dal
+  percorso principale di HA né dall'accesso remoto.
 - Header: `Authorization: Bearer <token_api>`.
 - Strumenti:
   - `telefona`: `numero`, `destinatario`, `obiettivo`, `informazioni`,
@@ -89,6 +97,16 @@ Controllo rapido dal terminale di HA: `curl -s http://127.0.0.1:8099/salute`.
 `linea_non_disponibile`, `annullata`, `errore`. Con `conclusa` trovi
 `obiettivo_raggiunto`, `riassunto`, `dati_raccolti` (un campo per ogni dato
 richiesto), `note` e `trascrizione`.
+
+`motivo_chiusura` dice perché è finita: `terminata_dall_assistente`,
+`riattaccato_dall_interlocutore`, `silenzio` (90 secondi senza voce né musica),
+`durata_massima`, `errore_gemini`, oppure l'esito della chiamata (`dial_BUSY`…).
+
+## Log
+
+Con `livello_log: info` la scheda Log mostra solo i passaggi della telefonata e
+gli avvisi di Asterisk. Con `debug` compaiono anche tutti i passi interni di
+Asterisk e l'esito completo: utile per capire un problema, poi torna a `info`.
 
 ## Problemi comuni
 

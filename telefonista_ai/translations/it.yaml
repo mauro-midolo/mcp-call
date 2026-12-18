@@ -46,7 +46,7 @@ configuration:
     description: Porta dell'API HTTP interna (solo 127.0.0.1), per rest_command di Home Assistant.
   porta_mcp:
     name: Porta MCP
-    description: Porta del server MCP per Muse (http://<host>:<porta>/mcp).
+    description: Porta del server MCP per Muse (http://<host>:<porta>/telefonista-ai/mcp).
   porta_rtp_inizio:
     name: Prima porta RTP
     description: Inizio dell'intervallo di 100 porte UDP per l'audio.

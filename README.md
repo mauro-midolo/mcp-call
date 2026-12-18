@@ -1,5 +1,9 @@
 # Telefonista AI — add-on per Home Assistant
 
+> **Progetto in fase di sviluppo.** Funziona nei test automatici (Asterisk reale con FRITZ!Box e
+> Gemini simulati), ma non è ancora stato provato con un FRITZ!Box e una linea veri.
+> Opzioni e comportamento possono cambiare tra una versione e l'altra.
+
 Un assistente vocale (Gemini Live, piano gratuito) che telefona dalla linea fissa del
 FRITZ!Box per svolgere un compito qualsiasi e restituisce un esito personalizzato.
 Si usa da Muse (o da qualunque client MCP) tramite il server MCP integrato, oppure da
@@ -13,7 +17,7 @@ Muse ──MCP (Tailscale, token Bearer)──► add-on sullo Yellow
 
 - Strumenti MCP: `telefona` (numero, destinatario, obiettivo, informazioni, dati_da_raccogliere)
   ed `esito_telefonata` (call_id, attendi_secondi).
-- Endpoint MCP: `http://<host>:8098/mcp`, header `Authorization: Bearer <token_api>`.
+- Endpoint MCP: `http://<host>:8098/telefonista-ai/mcp` (porta dedicata, non sul percorso di Home Assistant), header `Authorization: Bearer <token_api>`.
 - Solo numeri italiani fissi (0…) e cellulari (3…), una telefonata alla volta.
 
 ## Installazione

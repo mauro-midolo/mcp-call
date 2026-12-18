@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+- Endpoint MCP spostato su `/telefonista-ai/mcp` (sempre sulla porta dedicata 8098,
+  separata da Home Assistant). Il vecchio `/mcp` non risponde più: aggiorna l'URL in Muse.
+- L'assistente conosce data e ora (fuso di Home Assistant), così capisce "domani" o
+  "sabato" e conferma le date con giorno e numero.
+- Attesa con musica: l'audio in arrivo conta come attività, quindi l'assistente non
+  riattacca più dopo 60 secondi di musica d'attesa. Il limite di silenzio vero è 90 secondi.
+- Menu automatici: nuovo strumento `premi_tasti` con cui Gemini preme i tasti (toni DTMF).
+- L'esito riporta `motivo_chiusura`.
+- Log puliti: Asterisk carica solo i moduli che servono (48 invece di 335) e non
+  scrive più decine di errori innocui all'avvio; i dettagli solo con `livello_log: debug`.
+- L'esito completo (nomi, dettagli) non finisce più nel log, se non in debug.
+- Messaggio chiaro se `fritzbox_host` è sbagliato, invece di un errore Python.
+
 ## 0.2.0
 
 - Una sola telefonata alla volta anche con richieste simultanee (prima due

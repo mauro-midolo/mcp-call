@@ -27,6 +27,8 @@ DIR_TEST.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(CARTELLA_APP))
 os.environ["OPZIONI_PATH"] = str(DIR_TEST / "options.json")
 os.environ["STORICO_PATH"] = str(DIR_TEST / "chiamate.json")
+os.environ["SILENZIO_MASSIMO"] = "6"  # per provare l'attesa senza aspettare 90 secondi
+FILE_DTMF = Path("/tmp/telefonista-dtmf.txt")
 
 TOKEN = "token-di-prova-1234567890"
 with open(DIR_TEST / "options.json", "w", encoding="utf-8") as f:
@@ -34,7 +36,7 @@ with open(DIR_TEST / "options.json", "w", encoding="utf-8") as f:
         "fritzbox_host": "127.0.0.2", "sip_utente": "telefonista", "sip_password": "segreta;123",
         "gemini_api_key": "finta", "token_api": TOKEN, "nome_cliente": "Mauro",
         "webhook_id": "prova", "url_home_assistant": "http://127.0.0.1:18123",
-        "secondi_squillo": 15, "ip_locale": "127.0.0.1", "livello_log": "info",
+        "secondi_squillo": 15, "ip_locale": "127.0.0.1", "livello_log": os.environ.get("LIVELLO_LOG", "info"),
     }, f)
 
 from aiohttp import web  # noqa: E402
@@ -73,8 +75,9 @@ def avvia_fritzbox_finto() -> tuple[subprocess.Popen, Path]:
         "astdatadir => /usr/share/asterisk\n"
         "[options]\nverbose = 1\n", encoding="utf-8")
     conf = etc / "asterisk.conf"
-    proc = subprocess.Popen(["asterisk", "-f", "-C", str(conf)],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    log_fritz = open(DIR_TEST / "fritzbox.log", "w", encoding="utf-8")  # noqa: SIM115
+    proc = subprocess.Popen(["asterisk", "-f", "-vvv", "-C", str(conf)],
+                            stdout=log_fritz, stderr=subprocess.STDOUT)
     return proc, conf
 
 
@@ -91,8 +94,20 @@ def ferma_fritzbox_finto(proc: subprocess.Popen, conf: Path) -> None:
 class SessioneFinta:
     def __init__(self, config):
         STATS["config"] = config
+        self.istruzioni = str(config.system_instruction)
         self.coda: asyncio.Queue = asyncio.Queue()
         self.avviato = False
+
+    def _avvia_copione(self):
+        if self.avviato:
+            return
+        self.avviato = True
+        if "Linea in attesa" in self.istruzioni:
+            return  # in attesa non dice niente
+        if "Menu automatico" in self.istruzioni:
+            asyncio.create_task(self._copione_menu())
+        else:
+            asyncio.create_task(self._copione())
 
     async def __aenter__(self):
         return self
@@ -106,12 +121,11 @@ class SessioneFinta:
         x = np.frombuffer(dati, dtype="<i2").astype(np.float32)
         if x.size and math.sqrt(float(np.mean(x * x))) > 1500:
             STATS["input_loud_chunks"] += 1
-        if not self.avviato:
-            self.avviato = True
-            asyncio.create_task(self._copione())
+        self._avvia_copione()
 
     async def send_client_content(self, **kw):
         STATS["nudge"] = True
+        self._avvia_copione()  # nessuno ha parlato (es. un menu che aspetta un tasto)
 
     async def send_tool_response(self, function_responses=None):
         STATS["tool_responses"].append([(r.name, r.response) for r in function_responses])
@@ -137,6 +151,17 @@ class SessioneFinta:
         await asyncio.sleep(0.3)
         await self.coda.put(types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
             types.FunctionCall(id="a2", name="termina_chiamata", args={})])))
+
+    async def _copione_menu(self):
+        await self.coda.put(types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+            types.FunctionCall(id="m1", name="premi_tasti", args={"tasti": "1"})])))
+        await asyncio.sleep(2)
+        await self.coda.put(types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+            types.FunctionCall(id="m2", name="salva_esito", args={
+                "obiettivo_raggiunto": True, "riassunto": "Scelto 1 nel menu."})])))
+        await asyncio.sleep(0.3)
+        await self.coda.put(types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+            types.FunctionCall(id="m3", name="termina_chiamata", args={})])))
 
     async def receive(self):
         while True:
@@ -167,7 +192,7 @@ async def client_mcp(numero, dati_extra=None):
     import httpx2
     http = create_mcp_http_client(headers={"Authorization": f"Bearer {TOKEN}"},
                                   timeout=httpx2.Timeout(120, read=120))
-    async with streamable_http_client("http://127.0.0.1:8098/mcp", http_client=http) as (r, w, *_):
+    async with streamable_http_client("http://127.0.0.1:8098/telefonista-ai/mcp", http_client=http) as (r, w, *_):
         async with ClientSession(r, w) as s:
             init = await s.initialize()
             strumenti = await s.list_tools()
@@ -205,7 +230,7 @@ async def test():
     assert salute.get("registrazione_fritzbox") == "Registered"
 
     async with aiohttp.ClientSession() as s:
-        async with s.post("http://127.0.0.1:8098/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}) as r:
+        async with s.post("http://127.0.0.1:8098/telefonista-ai/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}) as r:
             print("MCP senza token ->", r.status)
             assert r.status == 401
 
@@ -253,6 +278,21 @@ async def test():
     print("CONCORRENTE FINITA", esito["stato"], esito["errore"])
     assert esito["stato"] == "non_risponde"
 
+    # Musica d'attesa (12 s di tono, poi silenzio): non deve riattaccare durante il tono.
+    _, _, avvio, esito, _ = await client_mcp("0333333", {"destinatario": "Linea in attesa"})
+    print("ATTESA", esito["stato"], esito["motivo_chiusura"], esito["durata_conversazione_secondi"], "s")
+    assert esito["stato"] == "conclusa" and esito["motivo_chiusura"] == "silenzio"
+    assert esito["durata_conversazione_secondi"] >= 15, "ha riattaccato durante l'attesa"
+
+    # Menu automatico: l'assistente preme 1 e il FRITZ!Box finto lo riceve.
+    FILE_DTMF.unlink(missing_ok=True)
+    _, _, avvio, esito, _ = await client_mcp("0444444", {"destinatario": "Menu automatico"})
+    premuto = FILE_DTMF.read_text().strip() if FILE_DTMF.exists() else None
+    print("MENU", esito["stato"], esito["riassunto"], "tasto ricevuto:", premuto)
+    assert ("premi_tasti", {"risultato": "Tasti premuti: 1. Ascolta cosa succede."}) in sum(STATS["tool_responses"], [])
+    assert premuto == "1", "il tasto non è arrivato al FRITZ!Box"
+    assert esito["stato"] == "conclusa" and esito["obiettivo_raggiunto"] is True
+
     assert json.loads((DIR_TEST / "chiamate.json").read_text(encoding="utf-8")), "storico vuoto"
     print("TUTTI I TEST OK")
     compito.cancel()
@@ -264,5 +304,9 @@ if __name__ == "__main__":
     fritz, conf_fritz = avvia_fritzbox_finto()
     try:
         asyncio.run(test())
+    except BaseException:
+        print("---- ultime righe del FRITZ!Box finto ----")
+        print("".join((DIR_TEST / "fritzbox.log").read_text(errors="replace").splitlines(True)[-40:]))
+        raise
     finally:
         ferma_fritzbox_finto(fritz, conf_fritz)

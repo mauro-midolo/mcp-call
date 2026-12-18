@@ -4,12 +4,32 @@ La telefonata è generica: chi la richiede (Muse) indica l'obiettivo, le
 informazioni utilizzabili e i dati da riportare. Lo strumento salva_esito viene
 costruito ogni volta con un campo per ciascun dato da riportare.
 """
+import os
 import re
 import unicodedata
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from google.genai import types
 
 MAX_CAMPI = 15
+GIORNI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
+MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto",
+        "settembre", "ottobre", "novembre", "dicembre"]
+
+
+def fuso_orario() -> ZoneInfo:
+    """Il fuso di Home Assistant (il Supervisor lo passa in TZ), altrimenti quello italiano."""
+    try:
+        return ZoneInfo(os.environ.get("TZ") or "Europe/Rome")
+    except Exception:  # noqa: BLE001
+        return ZoneInfo("Europe/Rome")
+
+
+def descrivi_adesso(adesso: datetime | None = None) -> str:
+    """Es. 'venerdì 18 dicembre 2026, ore 15:30' (senza dipendere dal locale del sistema)."""
+    adesso = adesso or datetime.now(fuso_orario())
+    return f"{GIORNI[adesso.weekday()]} {adesso.day} {MESI[adesso.month - 1]} {adesso.year}, ore {adesso:%H:%M}"
 
 
 def elenco_dati(valore) -> list[str]:
@@ -75,6 +95,16 @@ def costruisci_strumenti(dati_da_raccogliere: list[str]) -> tuple[list[types.Too
                                     required=["obiettivo_raggiunto", "riassunto"]),
         ),
         types.FunctionDeclaration(
+            name="premi_tasti",
+            description=("Preme tasti del telefono (toni DTMF) per scegliere nei menu automatici, "
+                         "es. 'premi 1 per le prenotazioni'. Solo cifre 0-9, * e #."),
+            behavior=types.Behavior.BLOCKING,
+            parameters=types.Schema(type=types.Type.OBJECT, properties={
+                "tasti": types.Schema(type=types.Type.STRING,
+                                      description="I tasti da premere, es. '1' oppure '2#'."),
+            }, required=["tasti"]),
+        ),
+        types.FunctionDeclaration(
             name="termina_chiamata",
             description="Riattacca. Chiamala solo dopo aver salutato.",
             behavior=types.Behavior.BLOCKING,
@@ -85,7 +115,8 @@ def costruisci_strumenti(dati_da_raccogliere: list[str]) -> tuple[list[types.Too
 
 
 def costruisci_istruzioni(dati: dict, dati_da_raccogliere: list[str],
-                          nome_cliente: str, telefono_richiamata: str) -> str:
+                          nome_cliente: str, telefono_richiamata: str,
+                          adesso: datetime | None = None) -> str:
     cliente = nome_cliente or "il tuo cliente"
     destinatario = (dati.get("destinatario") or "").strip() or "la persona che risponde"
     obiettivo = (dati.get("obiettivo") or "").strip()
@@ -96,6 +127,9 @@ def costruisci_istruzioni(dati: dict, dati_da_raccogliere: list[str],
                 "\nSe chiedono un numero per richiamare, di' che possono richiamare il numero da cui stai chiamando.")
 
     return f"""Sei l'assistente vocale di {cliente}. Stai facendo una telefonata per conto suo a: {destinatario}.
+
+DATA E ORA
+Oggi è {descrivi_adesso(adesso)}. Usala per capire espressioni come "domani" o "sabato prossimo". Quando confermi una data, di' sempre il giorno della settimana e il numero (per esempio "venerdì 19").
 
 OBIETTIVO DELLA TELEFONATA
 {obiettivo}
@@ -110,7 +144,8 @@ COME PARLARE
 - Parla solo in italiano, con frasi brevi, naturali e cortesi, come una persona al telefono. Niente elenchi, niente simboli.
 - Aspetta che rispondano. Poi saluta e presentati, per esempio: "Buongiorno, sono l'assistente virtuale di {cliente}, la chiamo per..." e spiega in breve il motivo.
 - Se ti chiedono se sei un robot o un'intelligenza artificiale, rispondi di sì, con naturalezza.
-- Se ti chiedono di attendere, resta in silenzio e aspetta.
+- Se ti chiedono di attendere, o senti musica o un messaggio di attesa, resta in silenzio finché una persona non torna a parlarti.
+- Se risponde un menu automatico ("premi 1 per..."), ascolta tutte le opzioni e usa la funzione premi_tasti per scegliere quella che porta all'obiettivo. Non premere tasti a caso.
 - Se non capisci, chiedi gentilmente di ripetere.
 
 REGOLE

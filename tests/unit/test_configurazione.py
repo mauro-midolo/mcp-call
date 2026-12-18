@@ -33,3 +33,20 @@ def test_config_asterisk_scritta_e_protetta(tmp_path, monkeypatch):
     assert "bindaddr = 127.0.0.1" in (etc / "manager.conf").read_text()
     assert "127.0.0.1:8199/asterisk/fine" in (etc / "extensions.conf").read_text()
     assert (etc / "pjsip.conf").stat().st_mode & 0o777 == 0o600
+
+
+def test_asterisk_silenzioso_tranne_in_debug(tmp_path, monkeypatch):
+    monkeypatch.setattr(configurazione, "ASTERISK_DIR", str(tmp_path / "etc"))
+    configurazione.scrivi_config_asterisk(opzioni(tmp_path), "192.168.0.1", "192.168.0.10")
+    etc = tmp_path / "etc"
+    assert "verbose = 0" in (etc / "asterisk.conf").read_text()
+    assert "verbose" not in (etc / "logger.conf").read_text().split("console =>")[1]
+    moduli = (etc / "modules.conf").read_text()
+    assert "autoload = no" in moduli
+    for m in ("chan_pjsip", "res_pjsip_outbound_registration", "app_audiosocket", "app_senddtmf", "app_dial"):
+        assert f"load => {m}.so" in moduli
+    assert "enable = no" in (etc / "cdr.conf").read_text()
+
+    configurazione.scrivi_config_asterisk(opzioni(tmp_path, livello_log="debug"), "192.168.0.1", "192.168.0.10")
+    assert "verbose = 3" in (etc / "asterisk.conf").read_text()
+    assert "verbose" in (etc / "logger.conf").read_text()

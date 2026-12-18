@@ -29,6 +29,11 @@ log = logging.getLogger("telefonista")
 STORICO_PATH = os.environ.get("STORICO_PATH", "/data/chiamate.json")
 ASTERISK_BIN = os.environ.get("ASTERISK_BIN", "asterisk")
 MAX_STORICO = 30
+# Righe di Asterisk innocue che nel log spaventerebbero soltanto (mostrate con livello_log debug).
+RIGHE_INNOCUE = (
+    "The use of '_.' for an extension",             # voluto: le chiamate in arrivo squillano e basta
+    "Failed to receive frame from AudioSocket",      # normale quando l'add-on chiude la chiamata
+)
 # Lunghezza massima dei testi ricevuti (finiscono nelle istruzioni di Gemini).
 LIMITI_TESTO = {"destinatario": 200, "obiettivo": 2000, "informazioni": 4000}
 
@@ -88,12 +93,20 @@ class Servizio:
 
     # -------------------------------------------------------------- avvio
     async def avvia(self) -> None:
-        self.fritz_ip = risolvi_ip(self.opz.fritzbox_host)
+        try:
+            self.fritz_ip = risolvi_ip(self.opz.fritzbox_host)
+        except OSError as e:
+            raise RuntimeError(f"Non trovo il FRITZ!Box '{self.opz.fritzbox_host}' ({e}). "
+                               "Controlla l'opzione fritzbox_host: di solito è 192.168.0.1 o 192.168.178.1.")
         self.mio_ip = self.opz.ip_locale or ip_verso(self.fritz_ip)
         log.info("FRITZ!Box: %s - IP di questo add-on verso il FRITZ!Box: %s", self.fritz_ip, self.mio_ip)
         segreto = scrivi_config_asterisk(self.opz, self.fritz_ip, self.mio_ip)
 
-        self.asterisk = await asyncio.create_subprocess_exec(ASTERISK_BIN, "-f", "-n", "-vvv")
+        dettagli = ["-vvv"] if self.opz.livello_log == "DEBUG" else []  # i passi di Asterisk solo con debug
+        self.asterisk = await asyncio.create_subprocess_exec(
+            ASTERISK_BIN, "-f", "-n", *dettagli,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+        asyncio.create_task(self._inoltra_log_asterisk(self.asterisk.stdout))
         log.info("Asterisk avviato (pid %s)", self.asterisk.pid)
 
         self.ami = AMI("127.0.0.1", PORTA_AMI, "telefonista", segreto, self._evento_ami)
@@ -103,6 +116,13 @@ class Servizio:
         except asyncio.TimeoutError:
             raise RuntimeError("Asterisk non risponde sull'AMI dopo 60 secondi")
         asyncio.create_task(self._controlla_registrazione_iniziale())
+
+    async def _inoltra_log_asterisk(self, flusso: asyncio.StreamReader) -> None:
+        tutto = self.opz.livello_log == "DEBUG"
+        while riga := await flusso.readline():
+            testo = riga.decode("utf-8", "replace").rstrip()
+            if testo and (tutto or not any(r in testo for r in RIGHE_INNOCUE)):
+                print(testo, flush=True)
 
     async def _controlla_registrazione_iniziale(self) -> None:
         for _ in range(12):
@@ -133,7 +153,7 @@ class Servizio:
                     motivo = int(str(evento.get("Reason", "0")))
                 except ValueError:
                     motivo = 0
-                ch.segnala_originate(str(evento.get("Response", "")), motivo)
+                ch.segnala_originate(str(evento.get("Response", "")), motivo, str(evento.get("Channel", "")))
 
     # -------------------------------------------------------------- chiamate
     def in_corso(self) -> modulo_chiamata.Chiamata | None:
@@ -291,7 +311,13 @@ async def principale() -> int:
         return 1
 
     servizio = Servizio(opz)
-    await servizio.avvia()
+    try:
+        await servizio.avvia()
+    except RuntimeError as e:
+        log.error("%s", e)
+        if servizio.asterisk and servizio.asterisk.returncode is None:
+            servizio.asterisk.kill()
+        return 1
 
     server_audio = await asyncio.start_server(servizio.connessione_audiosocket, "127.0.0.1", PORTA_AUDIOSOCKET)
     runner = web.AppRunner(servizio.app())
@@ -302,7 +328,8 @@ async def principale() -> int:
     runner_mcp = web.AppRunner(mcp_server.crea_app(servizio, opz.token_api))
     await runner_mcp.setup()
     await web.TCPSite(runner_mcp, "0.0.0.0", opz.porta_mcp).start()
-    log.info("Server MCP pronto su http://<IP di Home Assistant>:%s/mcp (token Bearer richiesto)", opz.porta_mcp)
+    log.info("Server MCP pronto su http://<IP di Home Assistant>:%s%s (token Bearer richiesto)",
+             opz.porta_mcp, mcp_server.PERCORSO)
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
