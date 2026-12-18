@@ -30,7 +30,7 @@ PREFERITI = [
     "gemini-2.0-flash-live-001",
 ]
 # Modelli Live che non servono per una telefonata normale
-ESCLUSI = ("translate", "tts", "embedding", "image", "video")
+ESCLUSI = ("translate", "transcribe", "robotics", "tts", "embedding", "image", "video")
 
 
 # google-genai 3.x usa di default l'API "v1", dove il WebSocket del Live API non
