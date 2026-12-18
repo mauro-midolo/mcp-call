@@ -46,7 +46,7 @@ def carica_opzioni() -> Opzioni:
         sip_utente=str(o.get("sip_utente", "")).strip(),
         sip_password=str(o.get("sip_password", "")),
         gemini_api_key=str(o.get("gemini_api_key", "")).strip(),
-        gemini_modello=str(o.get("gemini_modello", "gemini-3.8-live")).strip(),
+        gemini_modello=str(o.get("gemini_modello", "auto")).strip(),
         voce=str(o.get("voce", "Kore")).strip(),
         nome_cliente=str(o.get("nome_cliente", "")).strip(),
         telefono_richiamata=str(o.get("telefono_richiamata", "") or "").strip(),

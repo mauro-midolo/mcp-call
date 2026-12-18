@@ -13,7 +13,7 @@ configuration:
     description: Chiave gratuita creata in Google AI Studio (aistudio.google.com/apikey), senza fatturazione.
   gemini_modello:
     name: Modello Gemini Live
-    description: Nome del modello Live usato per la voce. Cambialo solo se Google lo rinomina o lo ritira.
+    description: "auto (consigliato): l'app chiede a Google quali modelli Live sono disponibili con la tua chiave e usa il primo che funziona. Oppure il nome esatto di un modello."
   voce:
     name: Voce
     description: Voce di Gemini, per esempio Kore (femminile) o Charon (maschile).

@@ -21,6 +21,7 @@ import audiosocket as aso
 import chiamata as modulo_chiamata
 import mcp_server
 from ami import AMI
+from modelli import SceltaModello
 from configurazione import (PORTA_AMI, PORTA_AUDIOSOCKET, carica_opzioni, controlla,
                             ip_verso, risolvi_ip, scrivi_config_asterisk)
 from numeri import NumeroNonValido, normalizza
@@ -56,6 +57,7 @@ class Servizio:
         self.storico: "OrderedDict[str, dict]" = OrderedDict()
         self.ami: AMI | None = None
         self.client = genai.Client(api_key=opz.gemini_api_key)
+        self.modelli = SceltaModello(opz.gemini_modello)
         self.asterisk: asyncio.subprocess.Process | None = None
         self.fritz_ip = ""
         self.mio_ip = ""
@@ -116,6 +118,7 @@ class Servizio:
         except asyncio.TimeoutError:
             raise RuntimeError("Asterisk non risponde sull'AMI dopo 60 secondi")
         asyncio.create_task(self._controlla_registrazione_iniziale())
+        asyncio.create_task(self.modelli.aggiorna(self.client))
 
     async def _inoltra_log_asterisk(self, flusso: asyncio.StreamReader) -> None:
         tutto = self.opz.livello_log == "DEBUG"
@@ -183,7 +186,7 @@ class Servizio:
                 return 503, {"stato": "rifiutata",
                              "errore": f"Il telefono IP non è registrato sul FRITZ!Box (stato: {registrazione})."}
 
-            ch = modulo_chiamata.Chiamata(self.opz, dati, numero, self.ami, self.client)
+            ch = modulo_chiamata.Chiamata(self.opz, dati, numero, self.ami, self.client, self.modelli)
             self.chiamate[ch.id] = ch
             while len(self.chiamate) > 5:
                 self.chiamate.popitem(last=False)

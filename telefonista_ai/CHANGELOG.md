@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2
+
+- `gemini_modello: auto` (nuovo predefinito): l'app chiede a Google quali modelli
+  supportano il Live API con la tua chiave, li scrive nel log e usa il primo che
+  accetta la connessione. Se un modello è ritirato (HTTP 404) o non è nel tuo piano
+  (quota), passa da solo al successivo prima di comporre il numero, e ricorda
+  quello che funziona.
+- Un nome scritto a mano in `gemini_modello` ha ancora la precedenza, se Google lo offre.
+
 ## 0.3.1
 
 - Immagini già pronte su ghcr.io per amd64 e aarch64 (Yellow): Home Assistant le scarica

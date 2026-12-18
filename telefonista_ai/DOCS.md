@@ -32,7 +32,7 @@ L'assistente si presenta sempre come "assistente virtuale di <nome_cliente>".
 | `fritzbox_host` | IP del FRITZ!Box (es. `192.168.0.1` o `192.168.178.1`) |
 | `sip_utente` / `sip_password` | Utente e password del telefono IP |
 | `gemini_api_key` | Chiave di Google AI Studio |
-| `gemini_modello` | Modello Live (lascia il predefinito se funziona) |
+| `gemini_modello` | `auto` (consigliato): l'app chiede a Google quali modelli Live puoi usare e prende il primo che funziona. Oppure il nome esatto di un modello |
 | `voce` | Voce di Gemini, es. `Kore` o `Charon` |
 | `nome_cliente` | Nome con cui l'assistente si presenta |
 | `telefono_richiamata` | Facoltativo: numero da lasciare se chiedono un recapito |
@@ -115,6 +115,6 @@ Asterisk e l'esito completo: utile per capire un problema, poi torna a `info`.
 | "NON risulta registrato sul FRITZ!Box" | Controlla `fritzbox_host`, `sip_utente`, `sip_password` e che il telefono IP sia attivo |
 | La chiamata parte ma non si sente nulla | Nel log leggi "IP di questo add-on verso il FRITZ!Box"; se non è l'IP di casa dello Yellow, scrivilo in `ip_locale` |
 | Errore "1011" o "quota" | Quota gratuita di Gemini esaurita o modello non disponibile: controlla AI Studio |
-| "nome del modello Gemini non valido" | Metti in `gemini_modello` il modello Live attuale indicato da AI Studio |
+| "modello Gemini non disponibile" | Metti `gemini_modello: auto`. All'avvio il log elenca i "Modelli Gemini Live disponibili con la tua chiave" |
 | "C'è già una telefonata in corso" | Aspetta la fine e chiedi l'esito |
 | Porta occupata all'avvio | Cambia `porta_sip`, `porta_mcp` o `porta_api` |

@@ -1,5 +1,6 @@
 """Una telefonata: Asterisk (AudioSocket) <-> Gemini Live."""
 import asyncio
+import contextlib
 import logging
 import os
 import re
@@ -13,6 +14,7 @@ from google.genai import types
 
 import audiosocket as aso
 from configurazione import PORTA_AUDIOSOCKET, Opzioni
+from modelli import SceltaModello, errore_di_modello
 from prompt import costruisci_istruzioni, costruisci_strumenti, elenco_dati
 
 log = logging.getLogger("telefonista.chiamata")
@@ -54,14 +56,17 @@ def _descrivi_errore(e: BaseException) -> str:
     if "API key" in testo or "API_KEY" in testo or "401" in testo or "403" in testo:
         testo += " (controlla la chiave API di Gemini)"
     if "not found" in testo.lower() or "404" in testo:
-        testo += " (nome del modello Gemini non valido: controlla l'opzione gemini_modello)"
+        testo += " (modello Gemini non disponibile: metti gemini_modello: auto)"
     return testo[:500]
 
 
 class Chiamata:
-    def __init__(self, opz: Opzioni, dati: dict, numero: str, ami, client):
+    def __init__(self, opz: Opzioni, dati: dict, numero: str, ami, client,
+                 modelli: SceltaModello | None = None):
         self.id = str(uuid.uuid4())
         self.opz, self.dati, self.numero, self.ami, self.client = opz, dati, numero, ami, client
+        self.modelli = modelli or SceltaModello(opz.gemini_modello if opz else "")
+        self.modello: str | None = None
         self.stato = "in_corso"
         self.fase = "preparazione"
         self.creata = time.time()
@@ -93,6 +98,26 @@ class Chiamata:
         self._rs_uscita: dict[int, soxr.ResampleStream] = {}
 
     # ------------------------------------------------------------------ ciclo di vita
+    async def _apri_gemini(self, pila: contextlib.AsyncExitStack, config):
+        """Apre la sessione Live provando i modelli disponibili finché uno accetta."""
+        await self.modelli.aggiorna(self.client)
+        ultimo: BaseException | None = None
+        for modello in self.modelli.candidati():
+            try:
+                sessione = await pila.enter_async_context(apri_sessione(self.client, modello, config))
+            except Exception as e:  # noqa: BLE001
+                if not errore_di_modello(e):
+                    raise
+                log.warning("[%s] Il modello %s non è disponibile (%s): provo il prossimo",
+                            self.id[:8], modello, str(e)[:200])
+                self.modelli.segna_rifiutato(modello)
+                ultimo = e
+                continue
+            self.modello = modello
+            self.modelli.segna_funzionante(modello)
+            return sessione
+        raise ultimo or RuntimeError("Nessun modello Gemini Live disponibile per questa chiave")
+
     async def esegui(self) -> None:
         compiti: list[asyncio.Task] = []
         try:
@@ -110,9 +135,10 @@ class Chiamata:
                     automatic_activity_detection=types.AutomaticActivityDetection(
                         prefix_padding_ms=200, silence_duration_ms=800)),
             )
-            async with apri_sessione(self.client, self.opz.gemini_modello, config) as sessione:
+            async with contextlib.AsyncExitStack() as pila:
+                sessione = await self._apri_gemini(pila, config)
                 self._sessione = sessione
-                log.info("[%s] Sessione Gemini aperta, chiamo %s", self.id[:8], self.numero)
+                log.info("[%s] Sessione Gemini aperta (%s), chiamo %s", self.id[:8], self.modello, self.numero)
                 compiti.append(asyncio.create_task(self._ricevi_da_gemini()))
                 await self._componi()
                 self.fase = "squilla"

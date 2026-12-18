@@ -1,5 +1,5 @@
 name: Telefonista AI
-version: "0.3.1"
+version: "0.3.2"
 slug: telefonista_ai
 url: https://github.com/mauro-midolo/mcp-call
 image: ghcr.io/mauro-midolo/{arch}-telefonista-ai
@@ -14,7 +14,7 @@ options:
   sip_utente: ""
   sip_password: ""
   gemini_api_key: ""
-  gemini_modello: "gemini-3.8-live"
+  gemini_modello: "auto"
   voce: "Kore"
   nome_cliente: "Mauro"
   telefono_richiamata: ""

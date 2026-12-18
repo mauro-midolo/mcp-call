@@ -44,6 +44,7 @@ from google.genai import types  # noqa: E402
 
 import chiamata  # noqa: E402
 import main  # noqa: E402
+import modelli  # noqa: E402
 
 STATS = {"input_bytes": 0, "input_loud_chunks": 0, "tool_responses": [], "config": None}
 WEBHOOK = []
@@ -171,7 +172,29 @@ class SessioneFinta:
                 return
 
 
-chiamata.apri_sessione = lambda client, modello, config: SessioneFinta(config)
+class SessioneRifiutata:
+    """Come risponde Google a un modello ritirato."""
+    async def __aenter__(self):
+        raise RuntimeError("server rejected WebSocket connection: HTTP 404")
+
+    async def __aexit__(self, *_):
+        return False
+
+
+MODELLI_PROVATI: list[str] = []
+
+
+def apri_sessione_finta(client, modello, config):
+    MODELLI_PROVATI.append(modello)
+    return SessioneRifiutata() if modello == "gemini-ritirato-live" else SessioneFinta(config)
+
+
+async def elenco_finto(client):
+    return ["gemini-ritirato-live", "gemini-finto-live"]
+
+
+chiamata.apri_sessione = apri_sessione_finta
+modelli.elenca_modelli_live = elenco_finto
 
 
 # ---------------------------------------------------------------- Home Assistant finto
@@ -248,9 +271,12 @@ async def test():
     await asyncio.sleep(1)
     print("WEBHOOK", len(WEBHOOK), WEBHOOK[-1]["stato"] if WEBHOOK else None)
     assert WEBHOOK and WEBHOOK[-1]["stato"] == "conclusa"
+    print("MODELLI PROVATI", MODELLI_PROVATI)
+    assert MODELLI_PROVATI == ["gemini-ritirato-live", "gemini-finto-live"], "manca il passaggio al modello successivo"
 
     _, _, avvio, esito, _ = await client_mcp("0111111")
     print("OCCUPATO", esito["stato"], esito["riassunto"])
+    assert MODELLI_PROVATI[-1] == "gemini-finto-live" and len(MODELLI_PROVATI) == 3, "il modello funzionante non è stato ricordato"
     assert esito["stato"] == "occupato"
 
     _, _, avvio, _, err = await client_mcp("+44 20 7946 0000")
