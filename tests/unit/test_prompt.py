@@ -62,3 +62,9 @@ def test_istruzioni_con_data_menu_e_attesa():
                                   adesso=datetime(2026, 12, 18, 15, 30))
     assert "Oggi è venerdì 18 dicembre 2026, ore 15:30" in testo
     assert "premi_tasti" in testo and "musica" in testo
+
+
+def test_istruzioni_senza_riepiloghi_meccanici():
+    testo = costruisci_istruzioni({"obiettivo": "Prenotare"}, [], "Mauro", "")
+    assert "ripeti i dati importanti" not in testo
+    assert "Non fare riepiloghi" in testo

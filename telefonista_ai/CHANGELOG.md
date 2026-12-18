@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.4
+
+- Telefonate più naturali: l'assistente non fa più il riepilogo di tutti i dati prima
+  di chiudere. Al massimo riprende in poche parole il punto essenziale, e chiede di
+  ripetere solo quello che non ha capito.
+- Esclusi dalla scelta automatica i modelli Live di sola trascrizione e di robotica.
+
 ## 0.3.3
 
 - Corretto l'errore `HTTP 404` a ogni telefonata: la libreria google-genai 3.x usa di
