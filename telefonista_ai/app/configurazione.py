@@ -36,6 +36,9 @@ class Opzioni:
     porta_rtp_inizio: int
     url_home_assistant: str
     livello_log: str
+    paese: str = "IT"
+    paesi_consentiti: list = None
+    tipi_consentiti: list = None
 
 
 def carica_opzioni() -> Opzioni:
@@ -61,6 +64,9 @@ def carica_opzioni() -> Opzioni:
         porta_rtp_inizio=int(o.get("porta_rtp_inizio", 16400)),
         url_home_assistant=str(o.get("url_home_assistant", "http://127.0.0.1:8123")).rstrip("/"),
         livello_log=str(o.get("livello_log", "info")).upper(),
+        paese=str(o.get("paese", "IT") or "IT").strip(),
+        paesi_consentiti=list(o.get("paesi_consentiti") or ["IT"]),
+        tipi_consentiti=list(o.get("tipi_consentiti") or ["fisso", "cellulare"]),
     )
 
 

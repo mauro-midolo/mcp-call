@@ -23,6 +23,15 @@ configuration:
   telefono_richiamata:
     name: Callback number
     description: Optional. Number the assistant gives if asked for a contact.
+  paese:
+    name: Line country
+    description: Two-letter code of your line's country (IT, CH, DE, GB...). Numbers written without an international prefix belong to this country.
+  paesi_consentiti:
+    name: Countries that can be called
+    description: Two-letter codes (IT, CH, FR...) or prefixes (+39, +41...). International calls can be expensive and some countries are used for premium-rate fraud - add only the ones you need.
+  tipi_consentiti:
+    name: Allowed number types
+    description: fisso (landline), cellulare (mobile), numero_verde (toll free), costo_condiviso (shared cost), voip. Emergency and premium-rate numbers are always blocked.
   token_api:
     name: Access token
     description: Bearer token that Muse (or Home Assistant) must send. At least 16 random characters, 32+ recommended (openssl rand -hex 24).

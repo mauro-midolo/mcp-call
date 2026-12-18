@@ -23,7 +23,7 @@ from ami import AMI
 from modelli import SceltaModello, nuovo_client
 from configurazione import (PORTA_AMI, PORTA_AUDIOSOCKET, carica_opzioni, controlla,
                             ip_verso, risolvi_ip, scrivi_config_asterisk)
-from numeri import NumeroNonValido, normalizza
+from numeri import NumeroNonValido, RegoleNumeri, normalizza
 
 log = logging.getLogger("telefonista")
 STORICO_PATH = os.environ.get("STORICO_PATH", "/data/chiamate.json")
@@ -57,6 +57,7 @@ class Servizio:
         self.ami: AMI | None = None
         self.client = nuovo_client(opz.gemini_api_key)
         self.modelli = SceltaModello(opz.gemini_modello)
+        self.regole_numeri = RegoleNumeri(opz.paese, opz.paesi_consentiti, opz.tipi_consentiti)
         self.asterisk: asyncio.subprocess.Process | None = None
         self.fritz_ip = ""
         self.mio_ip = ""
@@ -101,6 +102,11 @@ class Servizio:
                                "Controlla l'opzione fritzbox_host: di solito è 192.168.0.1 o 192.168.178.1.")
         self.mio_ip = self.opz.ip_locale or ip_verso(self.fritz_ip)
         log.info("FRITZ!Box: %s - IP di questo add-on verso il FRITZ!Box: %s", self.fritz_ip, self.mio_ip)
+        r = self.regole_numeri
+        log.info("Numeri: linea in %s; si possono chiamare i prefissi %s, tipi: %s", r.paese,
+                 ", ".join(f"+{p}" for p in sorted(r.prefissi)) or "nessuno", ", ".join(sorted(r.tipi)) or "nessuno")
+        for avviso in r.problemi():
+            log.warning("Opzioni dei numeri: %s", avviso)
         segreto = scrivi_config_asterisk(self.opz, self.fritz_ip, self.mio_ip)
 
         dettagli = ["-vvv"] if self.opz.livello_log == "DEBUG" else []  # i passi di Asterisk solo con debug
@@ -166,7 +172,7 @@ class Servizio:
 
     async def nuova_chiamata(self, dati: dict) -> tuple[int, dict]:
         try:
-            numero = normalizza(dati.get("numero", ""))
+            numero = normalizza(dati.get("numero", ""), self.regole_numeri)
         except NumeroNonValido as e:
             return 400, {"stato": "rifiutata", "errore": str(e)}
         dati = {

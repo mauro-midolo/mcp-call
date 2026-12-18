@@ -13,16 +13,17 @@ from aiohttp import web
 log = logging.getLogger("telefonista.mcp")
 
 VERSIONI = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
-VERSIONE_SERVER = "0.4.0"
+VERSIONE_SERVER = "0.5.0"
 # Percorso con il nome del servizio, sulla porta dedicata (mai sul percorso principale di Home Assistant).
 PERCORSO = "/telefonista-ai/mcp"
 
 ISTRUZIONI = (
-    "Questo server fa telefonare un assistente vocale dalla linea fissa di casa di Mauro. "
+    "Questo server fa telefonare un assistente vocale dalla linea fissa di casa. "
     "Usa 'telefona' con un obiettivo chiaro, le informazioni che l'assistente può dire e i dati da "
     "riportare. La telefonata dura qualche minuto: 'telefona' risponde subito con un call_id, poi "
-    "chiama 'esito_telefonata' finché lo stato non è più 'in_corso'. Una telefonata alla volta, "
-    "solo numeri italiani."
+    "chiama 'esito_telefonata' finché lo stato non è più 'in_corso'. Una telefonata alla volta; "
+    "i paesi e i tipi di numero chiamabili li decide il proprietario nelle opzioni (se un numero "
+    "non è ammesso, l'errore lo spiega)."
 )
 
 STRUMENTI = [
@@ -39,7 +40,8 @@ STRUMENTI = [
             "type": "object",
             "properties": {
                 "numero": {"type": "string",
-                           "description": "Numero italiano da chiamare, fisso o cellulare (es. 051 123456)."},
+                           "description": ("Numero da chiamare. Con il prefisso internazionale (es. +44 20 7946 0000) "
+                                           "o, per il paese della linea, anche senza (es. 051 123456).")},
                 "destinatario": {"type": "string",
                                  "description": "Chi si chiama (es. 'Ristorante Da Mario')."},
                 "obiettivo": {"type": "string", "description": (

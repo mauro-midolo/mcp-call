@@ -18,7 +18,7 @@ Muse ──MCP (Tailscale, token Bearer)──► add-on sullo Yellow
 - Strumenti MCP: `telefona` (numero, destinatario, obiettivo, informazioni, dati_da_raccogliere)
   ed `esito_telefonata` (call_id, attendi_secondi).
 - Endpoint MCP: `http://<host>:8098/telefonista-ai/mcp` (porta dedicata, non sul percorso di Home Assistant), header `Authorization: Bearer <token_api>`.
-- Solo numeri italiani fissi (0…) e cellulari (3…), una telefonata alla volta.
+- Paesi e tipi di numero chiamabili configurabili (di base fissi e cellulari italiani); emergenza e numeri a pagamento sempre vietati. Una telefonata alla volta.
 
 ## Installazione
 

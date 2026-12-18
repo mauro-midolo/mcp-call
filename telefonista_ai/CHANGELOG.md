@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+- Numeri internazionali: tre nuove opzioni decidono cosa si può chiamare.
+  `paese` è il paese della linea, `paesi_consentiti` i paesi chiamabili (codici come
+  `CH` o prefissi come `+41`), `tipi_consentiti` i tipi di numero (fisso, cellulare,
+  numero verde, costo condiviso, VoIP). I valori predefiniti sono quelli di prima:
+  linea italiana, solo fissi e cellulari italiani.
+- Il controllo usa libphonenumber (Google): conosce i piani di numerazione di tutti i
+  paesi. Emergenza e numeri a tariffa maggiorata restano sempre vietati.
+- I numeri esteri si compongono con il prefisso internazionale del paese della linea
+  (es. `0044…` dall'Italia). All'avvio il log dice quali prefissi e tipi sono ammessi.
+- L'errore restituito a Muse spiega quale opzione blocca il numero.
+
 ## 0.4.0
 
 - Nuovo parametro `lingua` di `telefona` (`it` predefinita, `en`, `fr`, `de`, `es`, `pt`,

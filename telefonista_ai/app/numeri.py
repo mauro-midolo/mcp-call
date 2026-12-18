@@ -1,32 +1,105 @@
-"""Normalizzazione e controllo dei numeri di telefono.
+"""Normalizzazione e controllo dei numeri di telefono, per qualunque paese.
 
-Per sicurezza sono ammessi solo numeri italiani fissi (iniziano con 0) o
-cellulari (iniziano con 3). Così l'assistente non può chiamare numeri esteri,
-numeri a pagamento (89x, 4xx...) o numeri di emergenza.
+Le regole si scelgono nelle opzioni dell'app:
+- paese: il paese della linea (i numeri scritti senza prefisso sono di questo paese);
+- paesi_consentiti: i paesi che si possono chiamare;
+- tipi_consentiti: fisso, cellulare, numero_verde, costo_condiviso, voip.
+
+Restano sempre vietati, qualunque cosa dicano le opzioni, i numeri di emergenza,
+quelli a tariffa maggiorata e quelli che non sono numeri validi.
+La validazione usa libphonenumber (la libreria di Google usata da Android).
 """
-import re
+from dataclasses import dataclass, field
+
+import phonenumbers
+from phonenumbers import PhoneNumberType as Tipo
+from phonenumbers import shortnumberinfo
+
+TIPI = {
+    Tipo.FIXED_LINE: {"fisso"},
+    Tipo.MOBILE: {"cellulare"},
+    Tipo.FIXED_LINE_OR_MOBILE: {"fisso", "cellulare"},
+    Tipo.TOLL_FREE: {"numero_verde"},
+    Tipo.SHARED_COST: {"costo_condiviso"},
+    Tipo.VOIP: {"voip"},
+}
+TIPI_VALIDI = {"fisso", "cellulare", "numero_verde", "costo_condiviso", "voip"}
+NOMI_TIPI = {Tipo.PREMIUM_RATE: "a tariffa maggiorata", Tipo.PAGER: "un cercapersone",
+             Tipo.UAN: "un numero aziendale unico", Tipo.VOICEMAIL: "una casella vocale",
+             Tipo.PERSONAL_NUMBER: "un numero personale"}
 
 
 class NumeroNonValido(ValueError):
     pass
 
 
-def normalizza(numero: str) -> str:
+def _paese(codice: str) -> str:
+    """'it', 'IT', '+39', '39' -> 'IT'. Stringa vuota se non riconosciuto."""
+    testo = str(codice or "").strip().upper()
+    if testo.lstrip("+").isdigit():
+        regione = phonenumbers.region_code_for_country_code(int(testo.lstrip("+")))
+        return "" if regione == "ZZ" else regione
+    return testo if phonenumbers.country_code_for_region(testo) else ""
+
+
+@dataclass
+class RegoleNumeri:
+    paese: str = "IT"
+    paesi_consentiti: list[str] = field(default_factory=lambda: ["IT"])
+    tipi_consentiti: list[str] = field(default_factory=lambda: ["fisso", "cellulare"])
+
+    def __post_init__(self):
+        self.paese = _paese(self.paese) or "IT"
+        # Si confronta il prefisso internazionale: +44 vale per GB e per Guernsey, Jersey...
+        self.prefissi = {phonenumbers.country_code_for_region(p)
+                         for p in (_paese(x) for x in self.paesi_consentiti or [self.paese]) if p}
+        self.tipi = {t.strip().lower() for t in (self.tipi_consentiti or []) if t} & TIPI_VALIDI
+
+    def problemi(self) -> list[str]:
+        """Opzioni che non hanno senso, da segnalare nel log all'avvio."""
+        avvisi = []
+        sconosciuti = [x for x in self.paesi_consentiti or [] if not _paese(x)]
+        if sconosciuti:
+            avvisi.append(f"paesi_consentiti: non riconosco {', '.join(map(str, sconosciuti))} "
+                          "(usa i codici a due lettere, es. IT, CH, GB, oppure +39)")
+        if not self.tipi:
+            avvisi.append("tipi_consentiti è vuoto: nessun numero potrà essere chiamato")
+        return avvisi
+
+
+def normalizza(numero: str, regole: RegoleNumeri | None = None) -> str:
+    """Restituisce il numero da comporre sul FRITZ!Box: formato nazionale per il paese
+    della linea (es. 051123456), con il prefisso internazionale per gli altri (es. 0044...)."""
+    regole = regole or RegoleNumeri()
     if not numero or not str(numero).strip():
         raise NumeroNonValido("Numero di telefono mancante.")
     testo = str(numero).strip()
-    con_piu = testo.startswith("+")
-    cifre = re.sub(r"\D", "", testo)
 
-    if con_piu:
-        if not cifre.startswith("39"):
-            raise NumeroNonValido("Sono ammessi solo numeri italiani (+39).")
-        cifre = cifre[2:]
-    elif cifre.startswith("0039"):
-        cifre = cifre[4:]
+    if shortnumberinfo.is_emergency_number(testo, regole.paese):
+        raise NumeroNonValido("I numeri di emergenza non si possono chiamare.")
+    try:
+        n = phonenumbers.parse(testo, regole.paese)
+    except phonenumbers.NumberParseException:
+        raise NumeroNonValido(f"'{numero}' non è un numero di telefono.") from None
+    if not phonenumbers.is_valid_number(n):
+        raise NumeroNonValido(f"Il numero '{numero}' non è un numero di telefono valido.")
 
-    if re.fullmatch(r"0\d{5,10}", cifre) or re.fullmatch(r"3\d{8,9}", cifre):
-        return cifre
-    raise NumeroNonValido(
-        f"Il numero '{numero}' non è un numero fisso o cellulare italiano valido."
-    )
+    if n.country_code not in regole.prefissi:
+        consentiti = ", ".join(f"+{p}" for p in sorted(regole.prefissi)) or "nessuno"
+        raise NumeroNonValido(f"Il numero '{numero}' è del prefisso +{n.country_code}, che non è "
+                              f"tra quelli consentiti ({consentiti}): vedi l'opzione paesi_consentiti.")
+
+    tipo = phonenumbers.number_type(n)
+    if tipo == Tipo.PREMIUM_RATE:
+        raise NumeroNonValido(f"Il numero '{numero}' è a tariffa maggiorata: non si può chiamare.")
+    if not TIPI.get(tipo, set()) & regole.tipi:
+        nome = NOMI_TIPI.get(tipo) or "/".join(sorted(TIPI.get(tipo, {"di tipo sconosciuto"})))
+        raise NumeroNonValido(f"Il numero '{numero}' è {nome}: non è tra i tipi consentiti "
+                              f"({', '.join(sorted(regole.tipi)) or 'nessuno'}), vedi l'opzione tipi_consentiti.")
+
+    if phonenumbers.region_code_for_number(n) == regole.paese or (
+            n.country_code == phonenumbers.country_code_for_region(regole.paese)):
+        composto = phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.NATIONAL)
+    else:
+        composto = phonenumbers.format_out_of_country_calling_number(n, regole.paese)
+    return "".join(c for c in composto if c.isdigit())

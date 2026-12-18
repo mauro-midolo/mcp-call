@@ -1,5 +1,5 @@
 name: Telefonista AI
-version: "0.4.0"
+version: "0.5.0"
 slug: telefonista_ai
 url: https://github.com/mauro-midolo/mcp-call
 image: ghcr.io/mauro-midolo/{arch}-telefonista-ai
@@ -18,6 +18,12 @@ options:
   voce: "Kore"
   nome_cliente: "Mauro"
   telefono_richiamata: ""
+  paese: "IT"
+  paesi_consentiti:
+    - "IT"
+  tipi_consentiti:
+    - fisso
+    - cellulare
   token_api: ""
   webhook_id: ""
   secondi_squillo: 40
@@ -38,6 +44,11 @@ schema:
   voce: str
   nome_cliente: str
   telefono_richiamata: str?
+  paese: str
+  paesi_consentiti:
+    - str
+  tipi_consentiti:
+    - list(fisso|cellulare|numero_verde|costo_condiviso|voip)
   token_api: password
   webhook_id: str?
   secondi_squillo: int(15,90)

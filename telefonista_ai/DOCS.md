@@ -14,8 +14,9 @@ segreterie e i messaggi dell'operatore e riattacca senza lasciare messaggi.
 Con il parametro `lingua` (`en`, `fr`, `de`, `es`…) parla in un'altra lingua;
 l'esito resta in italiano.
 
-Limiti voluti: solo numeri italiani fissi (0…) e cellulari (3…), una telefonata
-alla volta, durata massima configurabile, mai pagamenti o dati di carte.
+Limiti voluti: si chiamano solo i paesi e i tipi di numero scelti nelle opzioni
+(di base fissi e cellulari italiani), mai emergenza o numeri a tariffa maggiorata,
+una telefonata alla volta, durata massima configurabile, mai pagamenti o dati di carte.
 L'assistente si presenta sempre come "assistente virtuale di <nome_cliente>".
 
 ## Prima di installare
@@ -39,6 +40,9 @@ L'assistente si presenta sempre come "assistente virtuale di <nome_cliente>".
 | `voce` | Voce di Gemini, es. `Kore` o `Charon` |
 | `nome_cliente` | Nome con cui l'assistente si presenta |
 | `telefono_richiamata` | Facoltativo: numero da lasciare se chiedono un recapito |
+| `paese` | Paese della tua linea, codice a due lettere (`IT`, `CH`, `DE`, `GB`…). I numeri senza prefisso internazionale sono di questo paese |
+| `paesi_consentiti` | Paesi che si possono chiamare: codici (`IT`, `CH`…) o prefissi (`+39`, `+41`…). Di base solo `IT` |
+| `tipi_consentiti` | Tipi di numero: `fisso`, `cellulare`, `numero_verde`, `costo_condiviso`, `voip`. Di base fisso e cellulare |
 | `token_api` | Token Bearer per MCP e API (almeno 16 caratteri) |
 | `webhook_id` | Facoltativo: webhook di HA che riceve l'esito a fine chiamata |
 | `secondi_squillo` | Quanto lasciar squillare (15–90) |
@@ -64,6 +68,39 @@ Dopo l'avvio, nella scheda **Log** deve comparire
 Il server MCP ascolta su tutte le interfacce ed è protetto dal token. Per
 raggiungerlo da fuori casa usa Tailscale e limita l'accesso alla porta 8098 con
 le ACL.
+
+## Quali numeri si possono chiamare
+
+Il numero viene controllato con libphonenumber, la libreria di Google usata da
+Android, che conosce i piani di numerazione di tutti i paesi. Passa solo se:
+
+1. è un numero valido;
+2. il suo prefisso internazionale è in `paesi_consentiti`;
+3. il suo tipo (fisso, cellulare, numero verde…) è in `tipi_consentiti`.
+
+**Sempre vietati**, qualunque cosa ci sia nelle opzioni: numeri di emergenza
+(112, 113, 118, 999, 911…), numeri a tariffa maggiorata (899, 892…), numeri
+non validi. Se Muse chiede un numero non ammesso riceve un errore che spiega quale
+opzione lo blocca.
+
+Esempio per chi chiama anche Svizzera e Regno Unito e vuole i numeri verdi:
+
+```yaml
+paese: IT
+paesi_consentiti:
+  - IT
+  - CH
+  - GB
+tipi_consentiti:
+  - fisso
+  - cellulare
+  - numero_verde
+```
+
+Le chiamate internazionali possono costare care e non sempre sono incluse nel
+piano della linea; alcuni prefissi esteri vengono usati per truffe a pagamento.
+Aggiungi solo i paesi che ti servono davvero. I numeri esteri vengono composti
+sul FRITZ!Box con il prefisso internazionale (es. `0044…` dall'Italia).
 
 ## Uso da Home Assistant (rest_command)
 

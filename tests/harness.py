@@ -306,7 +306,7 @@ async def test():
     assert esito["stato"] == "non_risponde"
 
     # Musica d'attesa (12 s di tono, poi silenzio): non deve riattaccare durante il tono.
-    _, _, avvio, esito, _ = await client_mcp("0333333", {"destinatario": "Linea in attesa"})
+    _, _, avvio, esito, _ = await client_mcp("0555555", {"destinatario": "Linea in attesa"})
     print("ATTESA", esito["stato"], esito["motivo_chiusura"], esito["durata_conversazione_secondi"], "s")
     assert esito["stato"] == "conclusa" and esito["motivo_chiusura"] == "silenzio"
     assert esito["durata_conversazione_secondi"] >= 15, "ha riattaccato durante l'attesa"
