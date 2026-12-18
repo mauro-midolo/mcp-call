@@ -68,6 +68,7 @@ def test_istruzioni_senza_riepiloghi_meccanici():
     testo = costruisci_istruzioni({"obiettivo": "Prenotare"}, [], "Mauro", "")
     assert "ripeti i dati importanti" not in testo
     assert "Non fare riepiloghi" in testo
+    assert "conferma in modo esplicito" in testo
 
 
 def test_numero_dettato_a_gruppi():

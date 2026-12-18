@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.6
+
+- Prenotazioni e appuntamenti contano solo se l'altra persona li conferma in modo
+  esplicito: se non lo dice chiaramente, l'assistente lo chiede con una domanda breve
+  sul punto essenziale ("Quindi mi conferma sabato alle nove?"), senza riepilogare tutto.
+  `obiettivo_raggiunto` è vero solo con quella conferma.
+
 ## 0.3.5
 
 - Numeri dettati piano: l'assistente detta i numeri di telefono una cifra alla volta,
