@@ -9,7 +9,10 @@ client MCP, oppure da Home Assistant con `rest_command`.
 
 Durante la telefonata l'assistente conosce data e ora (per capire "domani" o
 "sabato"), resta in linea se lo mettono in attesa con la musica e sa scegliere nei
-menu automatici ("premi 1 per…") premendo i tasti del telefono.
+menu automatici ("premi 1 per…") premendo i tasti del telefono. Riconosce le
+segreterie e i messaggi dell'operatore e riattacca senza lasciare messaggi.
+Con il parametro `lingua` (`en`, `fr`, `de`, `es`…) parla in un'altra lingua;
+l'esito resta in italiano.
 
 Limiti voluti: solo numeri italiani fissi (0…) e cellulari (3…), una telefonata
 alla volta, durata massima configurabile, mai pagamenti o dati di carte.
@@ -96,7 +99,8 @@ Controllo rapido dal terminale di HA: `curl -s http://127.0.0.1:8099/salute`.
 `stato`: `in_corso`, `conclusa`, `non_risponde`, `occupato`,
 `linea_non_disponibile`, `annullata`, `errore`. Con `conclusa` trovi
 `obiettivo_raggiunto`, `riassunto`, `dati_raccolti` (un campo per ogni dato
-richiesto), `note` e `trascrizione`.
+richiesto), `note`, `trascrizione` e `risposta`: chi ha risposto (`persona`,
+`segreteria` o `messaggio_operatore`, per esempio "numero non raggiungibile").
 
 `motivo_chiusura` dice perché è finita: `terminata_dall_assistente`,
 `riattaccato_dall_interlocutore`, `silenzio` (90 secondi senza voce né musica),

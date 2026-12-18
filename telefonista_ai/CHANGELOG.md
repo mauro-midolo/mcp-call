@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- Nuovo parametro `lingua` di `telefona` (`it` predefinita, `en`, `fr`, `de`, `es`, `pt`,
+  `nl` o il nome di una lingua): l'assistente parla con chi risponde in quella lingua e
+  scrive l'esito in italiano. I numeri da dettare non vengono più scritti in parole
+  italiane quando la lingua è un'altra.
+- Segreterie riconosciute meglio: l'assistente ascolta prima di presentarsi, distingue
+  segreteria e messaggio dell'operatore ("numero non raggiungibile") e riattacca subito,
+  senza parlare. Il nuovo campo `risposta` dell'esito dice chi ha risposto: `persona`,
+  `segreteria` o `messaggio_operatore`.
+
 ## 0.3.7
 
 - Tolto il falso `ERROR Errore nell'audio in arrivo` a fine telefonata: arrivava

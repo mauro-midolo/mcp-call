@@ -35,7 +35,7 @@ RIGHE_INNOCUE = (
     "Failed to receive frame from AudioSocket",      # normale quando l'add-on chiude la chiamata
 )
 # Lunghezza massima dei testi ricevuti (finiscono nelle istruzioni di Gemini).
-LIMITI_TESTO = {"destinatario": 200, "obiettivo": 2000, "informazioni": 4000}
+LIMITI_TESTO = {"destinatario": 200, "obiettivo": 2000, "informazioni": 4000, "lingua": 30}
 
 
 def come_testo(valore, massimo: int) -> str:

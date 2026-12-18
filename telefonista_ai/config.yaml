@@ -1,5 +1,5 @@
 name: Telefonista AI
-version: "0.3.7"
+version: "0.4.0"
 slug: telefonista_ai
 url: https://github.com/mauro-midolo/mcp-call
 image: ghcr.io/mauro-midolo/{arch}-telefonista-ai

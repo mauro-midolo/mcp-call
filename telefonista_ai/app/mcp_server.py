@@ -13,7 +13,7 @@ from aiohttp import web
 log = logging.getLogger("telefonista.mcp")
 
 VERSIONI = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
-VERSIONE_SERVER = "0.3.0"
+VERSIONE_SERVER = "0.4.0"
 # Percorso con il nome del servizio, sulla porta dedicata (mai sul percorso principale di Home Assistant).
 PERCORSO = "/telefonista-ai/mcp"
 
@@ -49,6 +49,9 @@ STRUMENTI = [
                 "informazioni": {"type": "string", "description": (
                     "Informazioni che l'assistente può usare o dire: nome per la prenotazione, "
                     "preferenze, contesto, cose da non accettare.")},
+                "lingua": {"type": "string", "description": (
+                    "Lingua in cui parlare con chi risponde: 'it' (predefinita), 'en', 'fr', 'de', 'es'... "
+                    "L'esito resta in italiano.")},
                 "dati_da_raccogliere": {"type": "array", "items": {"type": "string"}, "description": (
                     "Cosa scoprire e riportare. Ogni voce diventa un campo dell'esito "
                     "(es. ['orario confermato', 'serve una caparra?', 'nome di chi ha risposto']).")},
@@ -146,7 +149,7 @@ class ServerMCP:
     async def _strumento(self, nome: str, argomenti: dict) -> dict:
         if nome == "telefona":
             dati = {k: argomenti.get(k) for k in
-                    ("numero", "destinatario", "obiettivo", "informazioni", "dati_da_raccogliere")}
+                    ("numero", "destinatario", "obiettivo", "informazioni", "lingua", "dati_da_raccogliere")}
             log.info("MCP: richiesta telefonata a %s (%s)", dati.get("numero"), dati.get("destinatario"))
             stato_http, risultato = await self.servizio.nuova_chiamata(dati)
             return _risultato(risultato, errore=stato_http != 200)

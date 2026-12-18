@@ -16,7 +16,7 @@ from google.genai import types
 import audiosocket as aso
 from configurazione import PORTA_AUDIOSOCKET, Opzioni
 from modelli import SceltaModello, errore_di_modello
-from prompt import costruisci_istruzioni, costruisci_strumenti, elenco_dati
+from prompt import costruisci_istruzioni, costruisci_strumenti, elenco_dati, nome_lingua
 
 log = logging.getLogger("telefonista.chiamata")
 
@@ -319,8 +319,9 @@ class Chiamata:
             argomenti = dict(fc.args or {})
             if fc.name == "salva_esito":
                 self.esito = argomenti
-                log.info("[%s] Esito salvato (obiettivo raggiunto: %s)", self.id[:8],
-                         "sì" if argomenti.get("obiettivo_raggiunto") else "no")
+                log.info("[%s] Esito salvato (obiettivo raggiunto: %s, risposta: %s)", self.id[:8],
+                         "sì" if argomenti.get("obiettivo_raggiunto") else "no",
+                         argomenti.get("risposta") or "?")
                 log.debug("[%s] Esito: %s", self.id[:8], argomenti)
                 risultato = {"risultato": "salvato"}
             elif fc.name == "premi_tasti":
@@ -476,6 +477,8 @@ class Chiamata:
             "riassunto": self.riassunto(),
             "dati_raccolti": self.dati_raccolti(),
             "note": (self.esito or {}).get("note") or "",
+            "risposta": (self.esito or {}).get("risposta"),
+            "lingua": nome_lingua(self.dati.get("lingua")),
             "trascrizione": self.testo_trascrizione(),
             "durata_conversazione_secondi": (round((self.fine or time.time()) - self.inizio_conversazione)
                                              if self.inizio_conversazione else 0),

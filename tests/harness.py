@@ -148,7 +148,7 @@ class SessioneFinta:
         await self.coda.put(types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
             types.FunctionCall(id="a1", name="salva_esito", args={
                 "obiettivo_raggiunto": True, "riassunto": "Prenotato per 4 alle 21:00.",
-                "orario_confermato": "21:00", "serve_una_caparra": "no"})])))
+                "orario_confermato": "21:00", "serve_una_caparra": "no", "risposta": "persona"})])))
         await asyncio.sleep(0.3)
         await self.coda.put(types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
             types.FunctionCall(id="a2", name="termina_chiamata", args={})])))
@@ -266,6 +266,7 @@ async def test():
     props = STATS["config"].tools[0].function_declarations[0].parameters.properties
     print("CAMPI SCHEMA", list(props))
     assert esito["stato"] == "conclusa" and esito["obiettivo_raggiunto"] is True
+    assert esito["risposta"] == "persona" and esito["lingua"] == "italiano"
     assert esito["dati_raccolti"] == {"orario confermato": "21:00", "serve una caparra?": "no"}
     assert STATS["input_loud_chunks"] > 5, "l'audio di Gemini non è tornato indietro dall'eco"
     await asyncio.sleep(1)
