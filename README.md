@@ -22,8 +22,9 @@ Muse ──MCP (Tailscale, token Bearer)──► add-on sullo Yellow
 
 ## Installazione
 
-Impostazioni → Componenti aggiuntivi → Store → ⋮ → Repository → aggiungi
-`https://github.com/mauro-midolo/mcp-call`, poi installa **Telefonista AI**.
+Su Home Assistant OS: **Impostazioni → App → Installa app** → menu **⋮** → **Repository** →
+**Aggiungi** `https://github.com/mauro-midolo/mcp-call`, poi installa **Telefonista AI** dallo
+store delle app. Non dal Marketplace: quello non installa app (gli ex add-on).
 Home Assistant scarica l'immagine già pronta da `ghcr.io` (amd64 o aarch64), senza costruirla
 sullo Yellow: l'installazione richiede uno o due minuti.
 Configurazione e uso: [`telefonista_ai/DOCS.md`](telefonista_ai/DOCS.md).
