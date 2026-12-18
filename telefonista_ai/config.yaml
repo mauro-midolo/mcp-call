@@ -1,6 +1,7 @@
 name: Telefonista AI
-version: "0.1.0"
+version: "0.2.0"
 slug: telefonista_ai
+url: https://github.com/mauro-midolo/mcp-call
 description: Telefonate fatte da un assistente vocale (Gemini Live) con la linea fissa del FRITZ!Box
 arch:
   - aarch64

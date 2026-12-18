@@ -1,22 +1,102 @@
 # Telefonista AI
 
-Fa telefonare un assistente vocale (Gemini Live, piano gratuito) dalla linea fissa
-del FRITZ!Box, per svolgere un compito (prenotazioni, informazioni, appuntamenti)
-e restituire un esito con i dati richiesti.
+Un assistente vocale (Gemini Live, piano gratuito) telefona dalla linea fissa del
+FRITZ!Box, svolge un compito (prenotazioni, informazioni, appuntamenti) e
+restituisce un esito con i dati richiesti. Si comanda da Muse o da qualunque
+client MCP, oppure da Home Assistant con `rest_command`.
 
-- L'API ascolta solo su `127.0.0.1:<porta_api>` ed è pensata per Home Assistant (`rest_command`).
-- Sono ammessi solo numeri italiani fissi (0...) e cellulari (3...).
-- Una telefonata alla volta.
+Limiti voluti: solo numeri italiani fissi (0…) e cellulari (3…), una telefonata
+alla volta, durata massima configurabile, mai pagamenti o dati di carte.
+L'assistente si presenta sempre come "assistente virtuale di <nome_cliente>".
 
-Opzioni principali:
+## Prima di installare
+
+1. **Telefono IP sul FRITZ!Box**: Telefonia → Dispositivi telefonici → Configura
+   nuovo dispositivo → Telefono → LAN/WLAN (telefono IP). Annota nome utente e
+   password; come numero in uscita scegli la linea fissa.
+2. **Chiave Gemini**: crea una chiave gratuita su
+   [Google AI Studio](https://aistudio.google.com/apikey), in un progetto senza
+   fatturazione.
+3. **Token**: genera una stringa casuale, per esempio con `openssl rand -hex 24`.
+
+## Opzioni
 
 | Opzione | Cosa mettere |
 |---|---|
-| fritzbox_host | IP del FRITZ!Box (es. 192.168.0.1) |
-| sip_utente / sip_password | Utente e password del telefono IP creato sul FRITZ!Box |
-| gemini_api_key | Chiave gratuita di Google AI Studio |
-| token_api | Una stringa casuale lunga (la stessa va in secrets.yaml di HA) |
-| nome_cliente | Il nome con cui l'assistente si presenta ("assistente virtuale di ...") |
-| telefono_richiamata | Numero da lasciare se chiedono un recapito (facoltativo) |
+| `fritzbox_host` | IP del FRITZ!Box (es. `192.168.0.1` o `192.168.178.1`) |
+| `sip_utente` / `sip_password` | Utente e password del telefono IP |
+| `gemini_api_key` | Chiave di Google AI Studio |
+| `gemini_modello` | Modello Live (lascia il predefinito se funziona) |
+| `voce` | Voce di Gemini, es. `Kore` o `Charon` |
+| `nome_cliente` | Nome con cui l'assistente si presenta |
+| `telefono_richiamata` | Facoltativo: numero da lasciare se chiedono un recapito |
+| `token_api` | Token Bearer per MCP e API (almeno 16 caratteri) |
+| `webhook_id` | Facoltativo: webhook di HA che riceve l'esito a fine chiamata |
+| `secondi_squillo` | Quanto lasciar squillare (15–90) |
+| `durata_massima_secondi` | Durata massima della conversazione (60–900) |
+| `ip_locale` | Lascia vuoto; vedi "Problemi comuni" |
+| porte | `porta_sip` 5070, `porta_api` 8099, `porta_mcp` 8098, RTP da 16400 |
 
-Controllo rapido: dal terminale di HA `curl -s http://127.0.0.1:8099/salute`.
+Dopo l'avvio, nella scheda **Log** deve comparire
+`Registrato sul FRITZ!Box come telefono IP ... pronto a telefonare`.
+
+## Uso con Muse (MCP)
+
+- Endpoint: `http://<host di Home Assistant>:8098/mcp` (Streamable HTTP).
+- Header: `Authorization: Bearer <token_api>`.
+- Strumenti:
+  - `telefona`: `numero`, `destinatario`, `obiettivo`, `informazioni`,
+    `dati_da_raccogliere` (lista). Risponde subito con un `call_id`.
+  - `esito_telefonata`: `call_id` (vuoto = ultima), `attendi_secondi` (max 55).
+    Va richiamato finché `stato` non è più `in_corso`.
+
+Il server MCP ascolta su tutte le interfacce ed è protetto dal token. Per
+raggiungerlo da fuori casa usa Tailscale e limita l'accesso alla porta 8098 con
+le ACL.
+
+## Uso da Home Assistant (rest_command)
+
+L'API ascolta solo su `127.0.0.1:8099`. In `secrets.yaml`:
+
+```yaml
+telefonista_auth: "Bearer IL_TUO_TOKEN_API"
+```
+
+In `configuration.yaml`:
+
+```yaml
+rest_command:
+  telefonista_chiama:
+    url: http://127.0.0.1:8099/chiamate
+    method: POST
+    headers:
+      Authorization: !secret telefonista_auth
+    content_type: application/json
+    payload: >-
+      {{ {"numero": numero, "destinatario": destinatario | default(""),
+          "obiettivo": obiettivo, "informazioni": informazioni | default(""),
+          "dati_da_raccogliere": dati | default([])} | to_json }}
+```
+
+L'esito arriva al webhook indicato in `webhook_id` (trigger "Webhook" in
+un'automazione), oppure con `GET /chiamate/<call_id>?attendi=30`.
+
+Controllo rapido dal terminale di HA: `curl -s http://127.0.0.1:8099/salute`.
+
+## Esiti possibili
+
+`stato`: `in_corso`, `conclusa`, `non_risponde`, `occupato`,
+`linea_non_disponibile`, `annullata`, `errore`. Con `conclusa` trovi
+`obiettivo_raggiunto`, `riassunto`, `dati_raccolti` (un campo per ogni dato
+richiesto), `note` e `trascrizione`.
+
+## Problemi comuni
+
+| Sintomo | Cosa fare |
+|---|---|
+| "NON risulta registrato sul FRITZ!Box" | Controlla `fritzbox_host`, `sip_utente`, `sip_password` e che il telefono IP sia attivo |
+| La chiamata parte ma non si sente nulla | Nel log leggi "IP di questo add-on verso il FRITZ!Box"; se non è l'IP di casa dello Yellow, scrivilo in `ip_locale` |
+| Errore "1011" o "quota" | Quota gratuita di Gemini esaurita o modello non disponibile: controlla AI Studio |
+| "nome del modello Gemini non valido" | Metti in `gemini_modello` il modello Live attuale indicato da AI Studio |
+| "C'è già una telefonata in corso" | Aspetta la fine e chiedi l'esito |
+| Porta occupata all'avvio | Cambia `porta_sip`, `porta_mcp` o `porta_api` |

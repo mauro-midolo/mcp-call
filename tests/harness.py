@@ -1,25 +1,41 @@
 """Test end-to-end: add-on reale + Asterisk reale + FRITZ!Box finto (Asterisk con Echo) + Gemini finto.
-Le chiamate MCP passano dal client MCP ufficiale."""
+
+Le chiamate MCP passano dal client MCP ufficiale (pacchetto `mcp`).
+
+Va eseguito dentro l'immagine dell'add-on, perché l'Asterisk dell'add-on usa /etc/asterisk:
+    tests/esegui_e2e.sh
+"""
 import asyncio
 import json
 import math
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
+from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, "/home/claude/telefonista-ai/telefonista_ai/app")
-os.environ["OPZIONI_PATH"] = "/home/claude/test/options.json"
-os.environ["STORICO_PATH"] = "/home/claude/test/chiamate.json"
+RADICE = Path(__file__).resolve().parents[1]
+CARTELLA_APP = RADICE / "telefonista_ai" / "app"
+CARTELLA_FRITZ = Path(__file__).resolve().parent / "fritzbox_finto"
+DIR_TEST = Path(os.environ.get("TEST_DIR") or tempfile.mkdtemp(prefix="telefonista-test-"))
+DIR_TEST.mkdir(parents=True, exist_ok=True)
+
+sys.path.insert(0, str(CARTELLA_APP))
+os.environ["OPZIONI_PATH"] = str(DIR_TEST / "options.json")
+os.environ["STORICO_PATH"] = str(DIR_TEST / "chiamate.json")
 
 TOKEN = "token-di-prova-1234567890"
-json.dump({
-    "fritzbox_host": "127.0.0.2", "sip_utente": "telefonista", "sip_password": "segreta;123",
-    "gemini_api_key": "finta", "token_api": TOKEN, "nome_cliente": "Mauro",
-    "webhook_id": "prova", "url_home_assistant": "http://127.0.0.1:18123",
-    "secondi_squillo": 15, "ip_locale": "127.0.0.1", "livello_log": "info",
-}, open("/home/claude/test/options.json", "w"))
+with open(DIR_TEST / "options.json", "w", encoding="utf-8") as f:
+    json.dump({
+        "fritzbox_host": "127.0.0.2", "sip_utente": "telefonista", "sip_password": "segreta;123",
+        "gemini_api_key": "finta", "token_api": TOKEN, "nome_cliente": "Mauro",
+        "webhook_id": "prova", "url_home_assistant": "http://127.0.0.1:18123",
+        "secondi_squillo": 15, "ip_locale": "127.0.0.1", "livello_log": "info",
+    }, f)
 
 from aiohttp import web  # noqa: E402
 from google.genai import types  # noqa: E402
@@ -31,6 +47,47 @@ STATS = {"input_bytes": 0, "input_loud_chunks": 0, "tool_responses": [], "config
 WEBHOOK = []
 
 
+# ---------------------------------------------------------------- FRITZ!Box finto
+def avvia_fritzbox_finto() -> tuple[subprocess.Popen, Path]:
+    """Un secondo Asterisk su 127.0.0.2:5060 che fa da FRITZ!Box: accetta la registrazione
+    e risponde con l'eco (0111111 = occupato, 0222222 = squilla senza risposta)."""
+    base = DIR_TEST / "fritzbox"
+    if base.exists():
+        shutil.rmtree(base)
+    etc = base / "etc"
+    etc.mkdir(parents=True)
+    for conf in CARTELLA_FRITZ.glob("*.conf"):
+        if conf.name != "asterisk.conf":
+            shutil.copy(conf, etc / conf.name)
+    dirs = {n: base / n for n in ("run", "log", "spool", "lib", "db")}
+    for d in dirs.values():
+        d.mkdir()
+    (etc / "asterisk.conf").write_text(
+        "[directories]\n"
+        f"astetcdir => {etc}\n"
+        f"astrundir => {dirs['run']}\n"
+        f"astlogdir => {dirs['log']}\n"
+        f"astspooldir => {dirs['spool']}\n"
+        f"astvarlibdir => {dirs['lib']}\n"
+        f"astdbdir => {dirs['db']}\n"
+        "astdatadir => /usr/share/asterisk\n"
+        "[options]\nverbose = 1\n", encoding="utf-8")
+    conf = etc / "asterisk.conf"
+    proc = subprocess.Popen(["asterisk", "-f", "-C", str(conf)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return proc, conf
+
+
+def ferma_fritzbox_finto(proc: subprocess.Popen, conf: Path) -> None:
+    subprocess.run(["asterisk", "-C", str(conf), "-rx", "core stop now"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    try:
+        proc.wait(10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+# ---------------------------------------------------------------- Gemini finto
 class SessioneFinta:
     def __init__(self, config):
         STATS["config"] = config
@@ -92,6 +149,7 @@ class SessioneFinta:
 chiamata.apri_sessione = lambda client, modello, config: SessioneFinta(config)
 
 
+# ---------------------------------------------------------------- Home Assistant finto
 async def finto_ha():
     async def wh(request):
         WEBHOOK.append(await request.json())
@@ -105,9 +163,10 @@ async def finto_ha():
 
 async def client_mcp(numero, dati_extra=None):
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamable_http_client, create_mcp_http_client
+    from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
     import httpx2
-    http = create_mcp_http_client(headers={"Authorization": f"Bearer {TOKEN}"}, timeout=httpx2.Timeout(120, read=120))
+    http = create_mcp_http_client(headers={"Authorization": f"Bearer {TOKEN}"},
+                                  timeout=httpx2.Timeout(120, read=120))
     async with streamable_http_client("http://127.0.0.1:8098/mcp", http_client=http) as (r, w, *_):
         async with ClientSession(r, w) as s:
             init = await s.initialize()
@@ -120,29 +179,31 @@ async def client_mcp(numero, dati_extra=None):
                 args.update(dati_extra)
             avvio = await s.call_tool("telefona", args)
             avvio_d = json.loads(avvio.content[0].text)
-            esito = await s.call_tool("esito_telefonata", {"call_id": avvio_d.get("call_id", ""), "attendi_secondi": 40})
+            esito = await s.call_tool("esito_telefonata",
+                                      {"call_id": avvio_d.get("call_id", ""), "attendi_secondi": 40})
             return init, [t.name for t in strumenti.tools], avvio_d, json.loads(esito.content[0].text), avvio.is_error
 
 
 async def test():
+    import aiohttp
     await finto_ha()
     compito = asyncio.create_task(main.principale())
-    # attesa registrazione
-    import aiohttp
+    salute = {}
     for _ in range(40):
         await asyncio.sleep(1)
+        if compito.done():
+            raise RuntimeError(f"L'add-on si è fermato: {compito.result()}")
         try:
             async with aiohttp.ClientSession() as s:
                 async with s.get("http://127.0.0.1:8099/salute") as r:
                     salute = await r.json()
             if salute["registrazione_fritzbox"] == "Registered":
                 break
-        except Exception:
+        except Exception:  # noqa: BLE001
             pass
     print("SALUTE", salute)
-    assert salute["registrazione_fritzbox"] == "Registered"
+    assert salute.get("registrazione_fritzbox") == "Registered"
 
-    # auth MCP
     async with aiohttp.ClientSession() as s:
         async with s.post("http://127.0.0.1:8098/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}) as r:
             print("MCP senza token ->", r.status)
@@ -161,22 +222,47 @@ async def test():
     assert STATS["input_loud_chunks"] > 5, "l'audio di Gemini non è tornato indietro dall'eco"
     await asyncio.sleep(1)
     print("WEBHOOK", len(WEBHOOK), WEBHOOK[-1]["stato"] if WEBHOOK else None)
+    assert WEBHOOK and WEBHOOK[-1]["stato"] == "conclusa"
 
-    # occupato
     _, _, avvio, esito, _ = await client_mcp("0111111")
     print("OCCUPATO", esito["stato"], esito["riassunto"])
     assert esito["stato"] == "occupato"
-    # numero non valido
+
     _, _, avvio, _, err = await client_mcp("+44 20 7946 0000")
     print("NON VALIDO", err, avvio)
     assert err and avvio["stato"] == "rifiutata"
-    # nessuna risposta (squillo 15 s)
+
     _, _, avvio, esito, _ = await client_mcp("0222222")
     print("NON RISPONDE", esito["stato"], esito["riassunto"])
     assert esito["stato"] == "non_risponde"
+
+    # Due richieste nello stesso istante: deve partirne una sola.
+    async def via_api(numero):
+        async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {TOKEN}"}) as s:
+            async with s.post("http://127.0.0.1:8099/chiamate",
+                              json={"numero": numero, "obiettivo": "Prova di concorrenza",
+                                    "informazioni": ["una lista", "invece di un testo"]}) as r:
+                return r.status, await r.json()
+    risposte = await asyncio.gather(via_api("0222222"), via_api("0222222"))
+    print("CONCORRENTI", [(s, c.get("stato"), c.get("errore")) for s, c in risposte])
+    assert sorted(s for s, _ in risposte) == [200, 409], risposte
+    partita = next(c for s, c in risposte if s == 200)
+    async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {TOKEN}"}) as s:
+        async with s.get(f"http://127.0.0.1:8099/chiamate/{partita['call_id']}?attendi=40") as r:
+            esito = await r.json()
+    print("CONCORRENTE FINITA", esito["stato"], esito["errore"])
+    assert esito["stato"] == "non_risponde"
+
+    assert json.loads((DIR_TEST / "chiamate.json").read_text(encoding="utf-8")), "storico vuoto"
     print("TUTTI I TEST OK")
     compito.cancel()
-    os.system("asterisk -rx 'core stop now' >/dev/null 2>&1")
+    subprocess.run(["asterisk", "-rx", "core stop now"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
-asyncio.run(test())
+if __name__ == "__main__":
+    fritz, conf_fritz = avvia_fritzbox_finto()
+    try:
+        asyncio.run(test())
+    finally:
+        ferma_fritzbox_finto(fritz, conf_fritz)

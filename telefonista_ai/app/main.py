@@ -4,6 +4,7 @@ Avvia Asterisk, si collega via AMI, riceve l'audio con AudioSocket e
 offre una piccola API HTTP (solo su 127.0.0.1) usata da Home Assistant.
 """
 import asyncio
+import hmac
 import json
 import logging
 import os
@@ -28,6 +29,19 @@ log = logging.getLogger("telefonista")
 STORICO_PATH = os.environ.get("STORICO_PATH", "/data/chiamate.json")
 ASTERISK_BIN = os.environ.get("ASTERISK_BIN", "asterisk")
 MAX_STORICO = 30
+# Lunghezza massima dei testi ricevuti (finiscono nelle istruzioni di Gemini).
+LIMITI_TESTO = {"destinatario": 200, "obiettivo": 2000, "informazioni": 4000}
+
+
+def come_testo(valore, massimo: int) -> str:
+    """Rende testo qualunque valore arrivi da MCP/HTTP (anche liste o numeri)."""
+    if valore is None:
+        return ""
+    if isinstance(valore, (list, tuple)):
+        valore = "\n".join(str(v) for v in valore if v is not None)
+    elif isinstance(valore, dict):
+        valore = "\n".join(f"{k}: {v}" for k, v in valore.items())
+    return str(valore).strip()[:massimo]
 
 
 class Servizio:
@@ -40,6 +54,7 @@ class Servizio:
         self.asterisk: asyncio.subprocess.Process | None = None
         self.fritz_ip = ""
         self.mio_ip = ""
+        self._avvio_chiamata = asyncio.Lock()  # una telefonata alla volta, anche con richieste simultanee
         self._carica_storico()
 
     # -------------------------------------------------------------- storico
@@ -132,21 +147,26 @@ class Servizio:
             numero = normalizza(dati.get("numero", ""))
         except NumeroNonValido as e:
             return 400, {"stato": "rifiutata", "errore": str(e)}
-        if not str(dati.get("obiettivo") or "").strip():
+        dati = {
+            **{campo: come_testo(dati.get(campo), massimo) for campo, massimo in LIMITI_TESTO.items()},
+            "dati_da_raccogliere": dati.get("dati_da_raccogliere"),
+        }
+        if not dati["obiettivo"]:
             return 400, {"stato": "rifiutata", "errore": "Manca l'obiettivo della telefonata."}
-        attiva = self.in_corso()
-        if attiva:
-            return 409, {"stato": "rifiutata", "call_id_in_corso": attiva.id,
-                         "errore": "C'è già una telefonata in corso: aspetta che finisca."}
-        registrazione = await self.stato_registrazione()
-        if registrazione != "Registered":
-            return 503, {"stato": "rifiutata",
-                         "errore": f"Il telefono IP non è registrato sul FRITZ!Box (stato: {registrazione})."}
+        async with self._avvio_chiamata:
+            attiva = self.in_corso()
+            if attiva:
+                return 409, {"stato": "rifiutata", "call_id_in_corso": attiva.id,
+                             "errore": "C'è già una telefonata in corso: aspetta che finisca."}
+            registrazione = await self.stato_registrazione()
+            if registrazione != "Registered":
+                return 503, {"stato": "rifiutata",
+                             "errore": f"Il telefono IP non è registrato sul FRITZ!Box (stato: {registrazione})."}
 
-        ch = modulo_chiamata.Chiamata(self.opz, dati, numero, self.ami, self.client)
-        self.chiamate[ch.id] = ch
-        while len(self.chiamate) > 5:
-            self.chiamate.popitem(last=False)
+            ch = modulo_chiamata.Chiamata(self.opz, dati, numero, self.ami, self.client)
+            self.chiamate[ch.id] = ch
+            while len(self.chiamate) > 5:
+                self.chiamate.popitem(last=False)
         asyncio.create_task(self._segui(ch))
         try:
             await asyncio.wait_for(ch.pronta.wait(), 30)
@@ -207,7 +227,8 @@ class Servizio:
         @web.middleware
         async def autorizzazione(request: web.Request, handler):
             if request.path.startswith("/chiamate"):
-                if request.headers.get("Authorization", "") != f"Bearer {self.opz.token_api}":
+                ricevuto = request.headers.get("Authorization", "").encode()
+                if not hmac.compare_digest(ricevuto, f"Bearer {self.opz.token_api}".encode()):
                     return web.json_response({"errore": "token non valido"}, status=401)
             return await handler(request)
 

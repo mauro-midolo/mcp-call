@@ -13,7 +13,7 @@ from aiohttp import web
 log = logging.getLogger("telefonista.mcp")
 
 VERSIONI = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
-VERSIONE_SERVER = "0.1.0"
+VERSIONE_SERVER = "0.2.0"
 
 ISTRUZIONI = (
     "Questo server fa telefonare un assistente vocale dalla linea fissa di casa di Mauro. "

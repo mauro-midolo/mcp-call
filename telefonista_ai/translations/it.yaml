@@ -1,0 +1,58 @@
+configuration:
+  fritzbox_host:
+    name: Indirizzo del FRITZ!Box
+    description: IP o nome del FRITZ!Box, di solito 192.168.0.1 o 192.168.178.1.
+  sip_utente:
+    name: Nome utente del telefono IP
+    description: Il nome utente del "telefono IP" creato sul FRITZ!Box (Telefonia → Dispositivi telefonici).
+  sip_password:
+    name: Password del telefono IP
+    description: La password del "telefono IP" creato sul FRITZ!Box.
+  gemini_api_key:
+    name: Chiave API Gemini
+    description: Chiave gratuita creata in Google AI Studio (aistudio.google.com/apikey), senza fatturazione.
+  gemini_modello:
+    name: Modello Gemini Live
+    description: Nome del modello Live usato per la voce. Cambialo solo se Google lo rinomina o lo ritira.
+  voce:
+    name: Voce
+    description: Voce di Gemini, per esempio Kore (femminile) o Charon (maschile).
+  nome_cliente:
+    name: Nome con cui presentarsi
+    description: L'assistente dice "sono l'assistente virtuale di <nome>".
+  telefono_richiamata:
+    name: Numero per essere richiamati
+    description: Facoltativo. Il numero che l'assistente lascia se chiedono un recapito.
+  token_api:
+    name: Token di accesso
+    description: Token Bearer che Muse (o Home Assistant) deve inviare. Almeno 16 caratteri casuali, meglio 32 o più (openssl rand -hex 24).
+  webhook_id:
+    name: Webhook di fine chiamata
+    description: Facoltativo. ID di un webhook di Home Assistant che riceve l'esito a fine telefonata.
+  secondi_squillo:
+    name: Secondi di squillo
+    description: Quanto lasciar squillare prima di rinunciare (15-90).
+  durata_massima_secondi:
+    name: Durata massima della conversazione
+    description: In secondi (60-900). Superata, l'assistente riattacca.
+  ip_locale:
+    name: IP locale (avanzato)
+    description: Lascia vuoto. Da compilare solo se nel log l'IP "verso il FRITZ!Box" non è quello di casa dello Yellow.
+  porta_sip:
+    name: Porta SIP
+    description: Porta UDP usata per parlare con il FRITZ!Box.
+  porta_api:
+    name: Porta API locale
+    description: Porta dell'API HTTP interna (solo 127.0.0.1), per rest_command di Home Assistant.
+  porta_mcp:
+    name: Porta MCP
+    description: Porta del server MCP per Muse (http://<host>:<porta>/mcp).
+  porta_rtp_inizio:
+    name: Prima porta RTP
+    description: Inizio dell'intervallo di 100 porte UDP per l'audio.
+  url_home_assistant:
+    name: URL di Home Assistant
+    description: Usato solo per il webhook di fine chiamata.
+  livello_log:
+    name: Livello di log
+    description: debug mostra più dettagli nella scheda Log.
