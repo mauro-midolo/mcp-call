@@ -15,13 +15,12 @@ from collections import OrderedDict
 
 import aiohttp
 from aiohttp import web
-from google import genai
 
 import audiosocket as aso
 import chiamata as modulo_chiamata
 import mcp_server
 from ami import AMI
-from modelli import SceltaModello
+from modelli import SceltaModello, nuovo_client
 from configurazione import (PORTA_AMI, PORTA_AUDIOSOCKET, carica_opzioni, controlla,
                             ip_verso, risolvi_ip, scrivi_config_asterisk)
 from numeri import NumeroNonValido, normalizza
@@ -56,7 +55,7 @@ class Servizio:
         self.chiamate: "OrderedDict[str, modulo_chiamata.Chiamata]" = OrderedDict()
         self.storico: "OrderedDict[str, dict]" = OrderedDict()
         self.ami: AMI | None = None
-        self.client = genai.Client(api_key=opz.gemini_api_key)
+        self.client = nuovo_client(opz.gemini_api_key)
         self.modelli = SceltaModello(opz.gemini_modello)
         self.asterisk: asyncio.subprocess.Process | None = None
         self.fritz_ip = ""

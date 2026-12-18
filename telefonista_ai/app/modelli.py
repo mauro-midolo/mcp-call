@@ -33,6 +33,17 @@ PREFERITI = [
 ESCLUSI = ("translate", "tts", "embedding", "image", "video")
 
 
+# google-genai 3.x usa di default l'API "v1", dove il WebSocket del Live API non
+# esiste (risponde HTTP 404) e i modelli non dichiarano bidiGenerateContent.
+VERSIONE_API = "v1beta"
+
+
+def nuovo_client(chiave: str):
+    from google import genai
+    from google.genai import types
+    return genai.Client(api_key=chiave, http_options=types.HttpOptions(api_version=VERSIONE_API))
+
+
 def nome_breve(nome: str) -> str:
     return nome.split("/")[-1].strip()
 
@@ -91,9 +102,11 @@ class SceltaModello:
                             "uso %s", str(e)[:200], self.configurato or "i nomi noti")
                 return
             self._aggiornato = time.monotonic()
-            if elenco != self.disponibili:
-                log.info("Modelli Gemini Live disponibili con la tua chiave: %s",
-                         ", ".join(elenco) or "nessuno")
+            if not elenco:
+                log.warning("Google non elenca nessun modello Live per questa chiave: "
+                            "provo %s", self.configurato or "i nomi noti")
+            elif elenco != self.disponibili:
+                log.info("Modelli Gemini Live disponibili con la tua chiave: %s", ", ".join(elenco))
             self.disponibili = elenco
             if self.configurato and elenco and self.configurato not in elenco:
                 log.warning("Il modello '%s' (opzione gemini_modello) non è tra quelli disponibili: "

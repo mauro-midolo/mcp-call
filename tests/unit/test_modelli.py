@@ -74,3 +74,8 @@ def test_senza_elenco_prova_il_configurato_poi_i_nomi_noti():
     asyncio.run(scelta.aggiorna(ClientFinto(errore=RuntimeError("rete assente"))))
     assert scelta.candidati()[0] == "gemini-mio"
     assert scelta.candidati()[1:] == modelli.PREFERITI
+
+
+def test_il_client_usa_l_api_v1beta_dove_esiste_il_live():
+    client = modelli.nuovo_client("chiave-finta")
+    assert client._api_client._http_options.api_version == "v1beta"

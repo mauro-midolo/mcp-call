@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.3
+
+- Corretto l'errore `HTTP 404` a ogni telefonata: la libreria google-genai 3.x usa di
+  default l'API `v1`, dove il WebSocket del Live API non esiste. Ora l'app usa `v1beta`,
+  sia per la connessione sia per l'elenco dei modelli Live.
+- Se Google non elenca nessun modello Live per la chiave, il log lo dice.
+
 ## 0.3.2
 
 - `gemini_modello: auto` (nuovo predefinito): l'app chiede a Google quali modelli
