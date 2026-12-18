@@ -1,0 +1,51 @@
+name: Telefonista AI
+version: "0.1.0"
+slug: telefonista_ai
+description: Telefonate fatte da un assistente vocale (Gemini Live) con la linea fissa del FRITZ!Box
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: auto
+init: false
+host_network: true
+options:
+  fritzbox_host: "192.168.0.1"
+  sip_utente: ""
+  sip_password: ""
+  gemini_api_key: ""
+  gemini_modello: "gemini-3.8-live"
+  voce: "Kore"
+  nome_cliente: "Mauro"
+  telefono_richiamata: ""
+  token_api: ""
+  webhook_id: ""
+  secondi_squillo: 40
+  durata_massima_secondi: 420
+  ip_locale: ""
+  porta_sip: 5070
+  porta_api: 8099
+  porta_mcp: 8098
+  porta_rtp_inizio: 16400
+  url_home_assistant: "http://127.0.0.1:8123"
+  livello_log: "info"
+schema:
+  fritzbox_host: str
+  sip_utente: str
+  sip_password: password
+  gemini_api_key: password
+  gemini_modello: str
+  voce: str
+  nome_cliente: str
+  telefono_richiamata: str?
+  token_api: password
+  webhook_id: str?
+  secondi_squillo: int(15,90)
+  durata_massima_secondi: int(60,900)
+  ip_locale: str?
+  porta_sip: port
+  porta_api: port
+  porta_mcp: port
+  porta_rtp_inizio: port
+  url_home_assistant: url
+  livello_log: list(debug|info|warning|error)

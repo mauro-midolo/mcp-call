@@ -1,0 +1,4 @@
+google-genai>=1.50,<4
+aiohttp>=3.9,<4
+soxr>=0.5,<2
+numpy>=1.26,<3
