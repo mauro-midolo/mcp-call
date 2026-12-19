@@ -111,3 +111,15 @@ def test_segreterie_riconosciute_e_classificate():
     assert salva.properties["risposta"].enum == ["persona", "segreteria", "messaggio_operatore"]
     assert "risposta" in salva.required
     assert chiave("risposta", set()) == "dato_risposta"
+
+
+def test_chiamata_al_proprietario_senza_presentazioni():
+    testo = costruisci_istruzioni({"obiettivo": "Chiedi se confermo sabato", "chiama_il_cliente": True},
+                                  ["conferma"], "Mauro Midolo", "3409315196")
+    assert "stai telefonando a Mauro in persona" in testo
+    assert "Ciao Mauro" in testo and "dagli del tu" in testo
+    assert "la chiamo per" not in testo                      # niente presentazione da estraneo
+    assert "numero per richiamare" not in testo              # non gli detta il suo numero
+    assert "SEGRETERIE E MESSAGGI REGISTRATI" in testo
+    normale = costruisci_istruzioni({"obiettivo": "x"}, [], "Mauro Midolo", "3409315196")
+    assert "assistente virtuale di Mauro Midolo" in normale

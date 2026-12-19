@@ -22,7 +22,7 @@ configuration:
     description: L'assistente dice "sono l'assistente virtuale di <nome>".
   telefono_richiamata:
     name: Numero per essere richiamati
-    description: Facoltativo. Il numero che l'assistente lascia se chiedono un recapito.
+    description: Facoltativo. Il tuo numero: l'assistente lo lascia se chiedono un recapito, e quando chiama questo numero sa che sta chiamando te (niente presentazioni).
   paese:
     name: Paese della linea
     description: Codice a due lettere del paese della tua linea (IT, CH, DE, GB...). I numeri scritti senza prefisso internazionale sono di questo paese.

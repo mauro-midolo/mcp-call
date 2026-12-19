@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- Telefonate al proprietario: se il numero chiamato è il tuo (`telefono_richiamata`),
+  l'assistente sa che sta chiamando te. Niente presentazioni né convenevoli: ti saluta
+  per nome, ti dà del tu e va subito alla domanda. L'esito ha il campo
+  `chiama_il_cliente`.
+
 ## 0.5.0
 
 - Numeri internazionali: tre nuove opzioni decidono cosa si può chiamare.

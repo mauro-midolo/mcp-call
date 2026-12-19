@@ -103,3 +103,16 @@ def normalizza(numero: str, regole: RegoleNumeri | None = None) -> str:
     else:
         composto = phonenumbers.format_out_of_country_calling_number(n, regole.paese)
     return "".join(c for c in composto if c.isdigit())
+
+
+def stesso_numero(a: str, b: str, paese: str = "IT") -> bool:
+    """True se a e b sono lo stesso numero, scritti in qualunque formato (+39, 0039, spazi...)."""
+    if not a or not b:
+        return False
+    try:
+        na = phonenumbers.parse(str(a), _paese(paese) or "IT")
+        nb = phonenumbers.parse(str(b), _paese(paese) or "IT")
+    except phonenumbers.NumberParseException:
+        return False
+    return (na.country_code, na.national_number, na.italian_leading_zero) == \
+        (nb.country_code, nb.national_number, nb.italian_leading_zero)

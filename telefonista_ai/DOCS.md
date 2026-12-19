@@ -11,6 +11,9 @@ Durante la telefonata l'assistente conosce data e ora (per capire "domani" o
 "sabato"), resta in linea se lo mettono in attesa con la musica e sa scegliere nei
 menu automatici ("premi 1 per…") premendo i tasti del telefono. Riconosce le
 segreterie e i messaggi dell'operatore e riattacca senza lasciare messaggi.
+Se il numero chiamato è il tuo (`telefono_richiamata`), l'assistente sa che sta
+chiamando te: niente presentazioni, ti saluta per nome e va subito alla domanda.
+Così Muse può telefonarti per chiederti qualcosa.
 Con il parametro `lingua` (`en`, `fr`, `de`, `es`…) parla in un'altra lingua;
 l'esito resta in italiano.
 

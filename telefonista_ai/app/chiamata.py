@@ -402,7 +402,10 @@ class Chiamata:
                 salutato = True
                 try:
                     await self._sessione.send_client_content(turns=types.Content(role="user", parts=[
-                        types.Part(text="(Hanno risposto al telefono ma nessuno parla. Saluta e presentati.)")]),
+                        types.Part(text=(
+                            "(Ha risposto ma non parla. Salutalo per nome e vai al motivo della chiamata.)"
+                            if self.dati.get("chiama_il_cliente") else
+                            "(Hanno risposto al telefono ma nessuno parla. Saluta e presentati.)"))]),
                         turn_complete=True)
                 except Exception as e:  # noqa: BLE001
                     log.warning("[%s] Impossibile sollecitare il saluto: %s", self.id[:8], e)
@@ -479,6 +482,7 @@ class Chiamata:
             "note": (self.esito or {}).get("note") or "",
             "risposta": (self.esito or {}).get("risposta"),
             "lingua": nome_lingua(self.dati.get("lingua")),
+            "chiama_il_cliente": bool(self.dati.get("chiama_il_cliente")),
             "trascrizione": self.testo_trascrizione(),
             "durata_conversazione_secondi": (round((self.fine or time.time()) - self.inizio_conversazione)
                                              if self.inizio_conversazione else 0),

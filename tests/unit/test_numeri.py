@@ -77,3 +77,12 @@ def test_opzioni_sbagliate_segnalate():
     assert r.paese == "IT" and r.prefissi == {39, 41}
     avvisi = r.problemi()
     assert any("Italia" in a for a in avvisi) and any("tipi_consentiti" in a for a in avvisi)
+
+
+def test_stesso_numero_in_formati_diversi():
+    from numeri import stesso_numero
+    assert stesso_numero("+39 340 931 5196", "3409315196")
+    assert stesso_numero("0039 051 123456", "051-123456")
+    assert not stesso_numero("051 123456", "51123456")      # lo zero iniziale conta
+    assert not stesso_numero("3409315196", "")
+    assert not stesso_numero("3409315196", "3409315197")

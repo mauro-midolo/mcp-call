@@ -23,7 +23,7 @@ from ami import AMI
 from modelli import SceltaModello, nuovo_client
 from configurazione import (PORTA_AMI, PORTA_AUDIOSOCKET, carica_opzioni, controlla,
                             ip_verso, risolvi_ip, scrivi_config_asterisk)
-from numeri import NumeroNonValido, RegoleNumeri, normalizza
+from numeri import NumeroNonValido, RegoleNumeri, normalizza, stesso_numero
 
 log = logging.getLogger("telefonista")
 STORICO_PATH = os.environ.get("STORICO_PATH", "/data/chiamate.json")
@@ -178,6 +178,9 @@ class Servizio:
         dati = {
             **{campo: come_testo(dati.get(campo), massimo) for campo, massimo in LIMITI_TESTO.items()},
             "dati_da_raccogliere": dati.get("dati_da_raccogliere"),
+            # Chiama il proprietario (il suo numero è telefono_richiamata): niente presentazioni
+            "chiama_il_cliente": stesso_numero(dati.get("numero", ""), self.opz.telefono_richiamata,
+                                               self.regole_numeri.paese),
         }
         if not dati["obiettivo"]:
             return 400, {"stato": "rifiutata", "errore": "Manca l'obiettivo della telefonata."}

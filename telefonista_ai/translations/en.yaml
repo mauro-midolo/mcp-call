@@ -22,7 +22,7 @@ configuration:
     description: The assistant says "sono l'assistente virtuale di <name>".
   telefono_richiamata:
     name: Callback number
-    description: Optional. Number the assistant gives if asked for a contact.
+    description: Optional. Your number: the assistant gives it if asked for a contact, and when it calls this number it knows it is calling you (no introductions).
   paese:
     name: Line country
     description: Two-letter code of your line's country (IT, CH, DE, GB...). Numbers written without an international prefix belong to this country.

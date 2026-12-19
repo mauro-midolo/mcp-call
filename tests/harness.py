@@ -35,6 +35,7 @@ with open(DIR_TEST / "options.json", "w", encoding="utf-8") as f:
     json.dump({
         "fritzbox_host": "127.0.0.2", "sip_utente": "telefonista", "sip_password": "segreta;123",
         "gemini_api_key": "finta", "token_api": TOKEN, "nome_cliente": "Mauro",
+        "telefono_richiamata": "+39 011 1111",
         "webhook_id": "prova", "url_home_assistant": "http://127.0.0.1:18123",
         "secondi_squillo": 15, "ip_locale": "127.0.0.1", "livello_log": os.environ.get("LIVELLO_LOG", "info"),
     }, f)
@@ -267,6 +268,7 @@ async def test():
     print("CAMPI SCHEMA", list(props))
     assert esito["stato"] == "conclusa" and esito["obiettivo_raggiunto"] is True
     assert esito["risposta"] == "persona" and esito["lingua"] == "italiano"
+    assert esito["chiama_il_cliente"] is False
     assert esito["dati_raccolti"] == {"orario confermato": "21:00", "serve una caparra?": "no"}
     assert STATS["input_loud_chunks"] > 5, "l'audio di Gemini non è tornato indietro dall'eco"
     await asyncio.sleep(1)
@@ -277,6 +279,7 @@ async def test():
 
     _, _, avvio, esito, _ = await client_mcp("0111111")
     print("OCCUPATO", esito["stato"], esito["riassunto"])
+    assert esito["chiama_il_cliente"] is True, "0111111 è il numero del proprietario (telefono_richiamata)"
     assert MODELLI_PROVATI[-1] == "gemini-finto-live" and len(MODELLI_PROVATI) == 3, "il modello funzionante non è stato ricordato"
     assert esito["stato"] == "occupato"
 
