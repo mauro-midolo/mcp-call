@@ -110,3 +110,10 @@ def test_offerta_italia_tutto_estero_solo_fissi():
         normalizza("+1 876 555 0123", r)                                 # Giamaica: +1 ma non è US/CA
     assert normalizza("+1 212 555 0123", r) == "0012125550123"           # USA: fisso o cellulare
     assert not r.problemi()
+
+
+def test_paese_sbagliato_segnalato():
+    r = RegoleNumeri("ITA", ["IT"], ["fisso"])
+    assert r.paese == "IT"
+    assert any("paese: non riconosco 'ITA'" in a for a in r.problemi())
+    assert not RegoleNumeri("it", ["IT"], ["fisso"]).problemi()

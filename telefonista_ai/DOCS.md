@@ -83,6 +83,12 @@ Android, che conosce i piani di numerazione di tutti i paesi. Passa solo se:
    paese: quelli scritti dopo i due punti (`GB:fisso`) oppure, se non ce ne sono,
    quelli di `tipi_consentiti`.
 
+Home Assistant controlla questi campi quando premi **Salva**: `paese` si sceglie da
+un menu a tendina e una voce di `paesi_consentiti` scritta male (per esempio `UK`
+invece di `GB`, o `GB:fissi`) non viene salvata. Il messaggio d'errore è quello
+standard di Home Assistant ("does not match regular expression") seguito dalla voce
+sbagliata.
+
 Un codice a due lettere vale solo per quel paese: `GB` è il Regno Unito, non
 Guernsey o Jersey, e `US` sono gli Stati Uniti, non i Caraibi che usano anch'essi
 il +1 (alcuni sono noti per le truffe "squillo e richiama"). Un prefisso come `+44`

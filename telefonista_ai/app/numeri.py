@@ -85,6 +85,7 @@ class RegoleNumeri:
     tipi_consentiti: list[str] = field(default_factory=lambda: ["fisso", "cellulare"])
 
     def __post_init__(self):
+        self.paese_scritto = self.paese
         self.paese = _paese(self.paese) or "IT"
         self.tipi = {t.strip().lower() for t in (self.tipi_consentiti or []) if t} & TIPI_VALIDI
         voci = self.paesi_consentiti or [self.paese]
@@ -97,6 +98,8 @@ class RegoleNumeri:
     def problemi(self) -> list[str]:
         """Opzioni che non hanno senso, da segnalare nel log all'avvio."""
         avvisi = []
+        if not _paese(self.paese_scritto):
+            avvisi.append(f"paese: non riconosco {self.paese_scritto!r}, uso IT")
         sconosciuti = [str(v) for v in self.paesi_consentiti or [] if not _leggi_regola(v, self.tipi)]
         if sconosciuti:
             avvisi.append(f"paesi_consentiti: non riconosco {', '.join(sconosciuti)} (usa i codici a due "

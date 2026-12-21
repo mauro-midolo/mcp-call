@@ -25,10 +25,10 @@ configuration:
     description: "Facoltativo. Il tuo numero: l'assistente lo lascia se chiedono un recapito, e quando chiama questo numero sa che sta chiamando te (niente presentazioni)."
   paese:
     name: Paese della linea
-    description: Codice a due lettere del paese della tua linea (IT, CH, DE, GB...). I numeri scritti senza prefisso internazionale sono di questo paese.
+    description: Il paese della tua linea (IT, CH, DE, GB...). I numeri scritti senza prefisso internazionale sono di questo paese.
   paesi_consentiti:
     name: Paesi che si possono chiamare
-    description: Codici a due lettere (IT, CH, FR...) o prefissi (+39, +41...), anche con i tipi ammessi solo per quel paese, es. GB:fisso. Le chiamate internazionali possono costare care e alcuni paesi sono usati per truffe a pagamento - aggiungi solo quelli che ti servono.
+    description: Codici a due lettere (IT, CH, FR...) o prefissi (+39, +41...), anche con i tipi ammessi solo per quel paese, es. GB:fisso (il Regno Unito è GB, non UK). Le chiamate internazionali possono costare care e alcuni paesi sono usati per truffe a pagamento - aggiungi solo quelli che ti servono.
   tipi_consentiti:
     name: Tipi di numero consentiti
     description: "Per i paesi scritti senza tipi: fisso, cellulare, numero_verde, costo_condiviso, voip. Emergenza e numeri a tariffa maggiorata sono sempre vietati."

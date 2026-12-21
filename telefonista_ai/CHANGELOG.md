@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+- Controllo delle opzioni già al salvataggio: `paese` si sceglie da un menu a tendina,
+  e Home Assistant non salva una voce di `paesi_consentiti` con un codice di paese, un
+  prefisso o un tipo sbagliati (es. `UK`, `GB:fissi`).
+- Avviso nel log se `paese` non è un codice valido (prima si usava IT senza dirlo).
+
 ## 0.6.0
 
 - Tipi di numero per paese: in `paesi_consentiti` si può scrivere `GB:fisso` per
