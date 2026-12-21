@@ -14,6 +14,7 @@ from websockets.exceptions import ConnectionClosed
 from google.genai import types
 
 import audiosocket as aso
+from riproduzione import Riproduzione
 from configurazione import PORTA_AUDIOSOCKET, Opzioni
 from modelli import SceltaModello, errore_di_modello
 from prompt import costruisci_istruzioni, costruisci_strumenti, elenco_dati, nome_lingua
@@ -21,7 +22,6 @@ from prompt import costruisci_istruzioni, costruisci_strumenti, elenco_dati, nom
 log = logging.getLogger("telefonista.chiamata")
 
 BYTE_16K_PER_INVIO = 1280      # 40 ms di audio a 16 kHz verso Gemini
-BUFFER_AVVIO = 1600            # 100 ms di audio a 8 kHz prima di iniziare a parlare
 # Secondi senza voce né suono prima di riattaccare. La musica d'attesa conta come suono.
 SILENZIO_MASSIMO = int(os.environ.get("SILENZIO_MASSIMO", "90"))
 SOGLIA_SUONO = 300             # RMS (PCM 16 bit) sopra cui l'audio in arrivo non è silenzio di linea
@@ -90,9 +90,10 @@ class Chiamata:
 
         self._sessione = None
         self._writer: asyncio.StreamWriter | None = None
-        self._uscita = bytearray()
+        self._voce = Riproduzione()       # riserva della voce di Gemini verso la linea
         self._ultima_uscita = 0.0
-        self._in_riproduzione = False
+        self._invio_in_ritardo = 0         # frame mandati ad Asterisk con più di 40 ms di ritardo
+        self._ritardo_massimo = 0.0
         self._ultima_attivita = time.monotonic()
         self._qualcuno_ha_parlato = False
         self._rs_ingresso = soxr.ResampleStream(8000, 16000, 1, dtype="int16", quality="MQ")
@@ -168,6 +169,11 @@ class Chiamata:
             self._concludi()
             self.pronta.set()
             self.finita.set()
+            if self._voce.byte_ricevuti:
+                log.info("[%s] Audio: %.0f s di voce dall'assistente, %d vuoti (riserva finale %d ms), "
+                         "%d frame inviati in ritardo (massimo %d ms)", self.id[:8], self._voce.secondi_ricevuti,
+                         self._voce.vuoti, self._voce.riserva_ms, self._invio_in_ritardo,
+                         self._ritardo_massimo * 1000)
             log.info("[%s] Fine: %s - %s", self.id[:8], self.stato, self.riassunto())
 
     async def _componi(self) -> None:
@@ -278,8 +284,7 @@ class Chiamata:
         sc = msg.server_content
         if sc:
             if sc.interrupted:
-                self._uscita.clear()
-                self._in_riproduzione = False
+                self._voce.interrompi()
             if sc.model_turn and sc.model_turn.parts:
                 for parte in sc.model_turn.parts:
                     if parte.inline_data and parte.inline_data.data:
@@ -288,6 +293,8 @@ class Chiamata:
                 self._trascrivi("Interlocutore", sc.input_transcription.text)
             if sc.output_transcription and sc.output_transcription.text:
                 self._trascrivi("Assistente", sc.output_transcription.text)
+            if sc.turn_complete or sc.generation_complete:
+                self._voce.fine_turno()
         if msg.tool_call and msg.tool_call.function_calls:
             await self._esegui_strumenti(msg.tool_call.function_calls)
         if msg.go_away:
@@ -300,8 +307,9 @@ class Chiamata:
         if rs is None:
             rs = self._rs_uscita[frequenza] = soxr.ResampleStream(frequenza, 8000, 1, dtype="int16", quality="MQ")
         campioni = np.frombuffer(dati[: len(dati) // 2 * 2], dtype="<i2")
-        self._uscita += rs.resample_chunk(campioni).astype("<i2").tobytes()
         self._ultima_uscita = time.monotonic()
+        if self._voce.aggiungi(rs.resample_chunk(campioni).astype("<i2").tobytes(), self._ultima_uscita):
+            log.debug("[%s] Voce di Gemini in ritardo: riserva portata a %d ms", self.id[:8], self._voce.riserva_ms)
         self._ultima_attivita = self._ultima_uscita
         self._qualcuno_ha_parlato = True
 
@@ -354,7 +362,7 @@ class Chiamata:
         limite = time.monotonic() + 12
         await asyncio.sleep(0.5)
         while time.monotonic() < limite:
-            if not self._uscita and time.monotonic() - self._ultima_uscita > 1.2:
+            if not self._voce.buffer and time.monotonic() - self._ultima_uscita > 1.2:
                 break
             await asyncio.sleep(0.1)
         await asyncio.sleep(0.3)
@@ -367,24 +375,14 @@ class Chiamata:
         try:
             while not self._chiudi.is_set():
                 ora = time.monotonic()
-                pezzo = aso.SILENZIO
-                if not self._in_riproduzione:
-                    if len(self._uscita) >= BUFFER_AVVIO or (self._uscita and ora - self._ultima_uscita > 0.1):
-                        self._in_riproduzione = True
-                if self._in_riproduzione:
-                    if len(self._uscita) >= aso.BYTE_PER_FRAME:
-                        pezzo = bytes(self._uscita[: aso.BYTE_PER_FRAME])
-                        del self._uscita[: aso.BYTE_PER_FRAME]
-                    elif self._uscita and ora - self._ultima_uscita > 0.15:
-                        pezzo = bytes(self._uscita).ljust(aso.BYTE_PER_FRAME, b"\0")
-                        self._uscita.clear()
-                        self._in_riproduzione = False
-                    elif not self._uscita:
-                        self._in_riproduzione = False
+                pezzo = self._voce.prossimo_frame(ora) or aso.SILENZIO
                 self._writer.write(aso.frame(aso.TIPO_AUDIO, pezzo))
                 await self._writer.drain()
                 prossimo += 0.02
                 ritardo = prossimo - time.monotonic()
+                if ritardo < -0.04:
+                    self._invio_in_ritardo += 1
+                    self._ritardo_massimo = max(self._ritardo_massimo, -ritardo)
                 if ritardo > 0:
                     await asyncio.sleep(ritardo)
                 elif ritardo < -0.2:

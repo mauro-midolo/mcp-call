@@ -181,5 +181,6 @@ Asterisk e l'esito completo: utile per capire un problema, poi torna a `info`.
 | La chiamata parte ma non si sente nulla | Nel log leggi "IP di questo add-on verso il FRITZ!Box"; se non è l'IP di casa dello Yellow, scrivilo in `ip_locale` |
 | Errore "1011" o "quota" | Quota gratuita di Gemini esaurita o modello non disponibile: controlla AI Studio |
 | "modello Gemini non disponibile" | Metti `gemini_modello: auto`. All'avvio il log elenca i "Modelli Gemini Live disponibili con la tua chiave" |
+| La voce dell'assistente arriva a scatti | A fine chiamata il log scrive una riga "Audio:". Molti "vuoti" significano che la voce arriva da Google in ritardo (connessione internet di casa: la riserva si allunga da sola fino a 600 ms); molti "frame inviati in ritardo" significano che lo Yellow è sovraccarico |
 | "C'è già una telefonata in corso" | Aspetta la fine e chiedi l'esito |
 | Porta occupata all'avvio | Cambia `porta_sip`, `porta_mcp` o `porta_api` |

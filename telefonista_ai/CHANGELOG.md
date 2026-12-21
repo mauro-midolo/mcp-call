@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.2
+
+- Voce dell'assistente più fluida: prima di parlare si accumulano 200 ms di audio
+  (prima erano 100) e, se a metà frase la voce di Gemini arriva in ritardo, invece di
+  mandare silenzi sparsi si aspetta di riaccumulare la riserva, che per il resto della
+  chiamata si allunga fino a 600 ms.
+- A fine chiamata il log riporta una riga "Audio:" con i secondi di voce, i vuoti di
+  riserva e i ritardi di invio verso Asterisk, per capire da dove vengono gli scatti.
+
 ## 0.6.1
 
 - Controllo delle opzioni già al salvataggio: `paese` si sceglie da un menu a tendina,
