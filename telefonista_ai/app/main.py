@@ -103,8 +103,7 @@ class Servizio:
         self.mio_ip = self.opz.ip_locale or ip_verso(self.fritz_ip)
         log.info("FRITZ!Box: %s - IP di questo add-on verso il FRITZ!Box: %s", self.fritz_ip, self.mio_ip)
         r = self.regole_numeri
-        log.info("Numeri: linea in %s; si possono chiamare i prefissi %s, tipi: %s", r.paese,
-                 ", ".join(f"+{p}" for p in sorted(r.prefissi)) or "nessuno", ", ".join(sorted(r.tipi)) or "nessuno")
+        log.info("Numeri: linea in %s; si possono chiamare: %s", r.paese, r.descrizione())
         for avviso in r.problemi():
             log.warning("Opzioni dei numeri: %s", avviso)
         segreto = scrivi_config_asterisk(self.opz, self.fritz_ip, self.mio_ip)

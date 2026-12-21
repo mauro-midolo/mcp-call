@@ -2,8 +2,10 @@
 
 Le regole si scelgono nelle opzioni dell'app:
 - paese: il paese della linea (i numeri scritti senza prefisso sono di questo paese);
-- paesi_consentiti: i paesi che si possono chiamare;
-- tipi_consentiti: fisso, cellulare, numero_verde, costo_condiviso, voip.
+- paesi_consentiti: i paesi che si possono chiamare, ognuno eventualmente con i suoi
+  tipi (es. "IT" e "GB:fisso");
+- tipi_consentiti: i tipi per i paesi scritti senza tipi (fisso, cellulare,
+  numero_verde, costo_condiviso, voip).
 
 Restano sempre vietati, qualunque cosa dicano le opzioni, i numeri di emergenza,
 quelli a tariffa maggiorata e quelli che non sono numeri validi.
@@ -43,6 +45,40 @@ def _paese(codice: str) -> str:
 
 
 @dataclass
+class Regola:
+    """Una voce di paesi_consentiti: un paese (GB) o un prefisso intero (+44), con i suoi tipi."""
+    testo: str
+    regione: str = ""          # "GB": solo il Regno Unito, non Guernsey o Jersey
+    prefisso: int = 0          # +44: tutti i paesi con quel prefisso
+    tipi: set = field(default_factory=set)
+
+    def vale_per(self, n) -> bool:
+        if self.regione:
+            return phonenumbers.region_code_for_number(n) == self.regione
+        return n.country_code == self.prefisso
+
+    def descrizione(self) -> str:
+        chi = self.regione or f"+{self.prefisso}"
+        return f"{chi} ({', '.join(sorted(self.tipi)) or 'nessun tipo'})"
+
+
+def _leggi_regola(voce: str, tipi_predefiniti: set) -> Regola | None:
+    """'IT' -> tipi predefiniti; 'GB:fisso' oppure 'GB: fisso, cellulare' -> solo quei tipi."""
+    testo = str(voce or "").strip()
+    paese, _, tipi = testo.partition(":")
+    paese = paese.strip().upper()
+    insieme = ({t.strip().lower() for t in tipi.split(",") if t.strip()} & TIPI_VALIDI
+               if tipi.strip() else set(tipi_predefiniti))
+    if paese.startswith("+") and paese[1:].isdigit():
+        if phonenumbers.region_code_for_country_code(int(paese[1:])) == "ZZ":
+            return None
+        return Regola(testo, prefisso=int(paese[1:]), tipi=insieme)
+    if phonenumbers.country_code_for_region(paese):
+        return Regola(testo, regione=paese, tipi=insieme)
+    return None
+
+
+@dataclass
 class RegoleNumeri:
     paese: str = "IT"
     paesi_consentiti: list[str] = field(default_factory=lambda: ["IT"])
@@ -50,20 +86,25 @@ class RegoleNumeri:
 
     def __post_init__(self):
         self.paese = _paese(self.paese) or "IT"
-        # Si confronta il prefisso internazionale: +44 vale per GB e per Guernsey, Jersey...
-        self.prefissi = {phonenumbers.country_code_for_region(p)
-                         for p in (_paese(x) for x in self.paesi_consentiti or [self.paese]) if p}
         self.tipi = {t.strip().lower() for t in (self.tipi_consentiti or []) if t} & TIPI_VALIDI
+        voci = self.paesi_consentiti or [self.paese]
+        self.regole = [r for r in (_leggi_regola(v, self.tipi) for v in voci) if r]
+        self.prefissi = {r.prefisso or phonenumbers.country_code_for_region(r.regione) for r in self.regole}
+
+    def descrizione(self) -> str:
+        return "; ".join(r.descrizione() for r in self.regole) or "nessuno"
 
     def problemi(self) -> list[str]:
         """Opzioni che non hanno senso, da segnalare nel log all'avvio."""
         avvisi = []
-        sconosciuti = [x for x in self.paesi_consentiti or [] if not _paese(x)]
+        sconosciuti = [str(v) for v in self.paesi_consentiti or [] if not _leggi_regola(v, self.tipi)]
         if sconosciuti:
-            avvisi.append(f"paesi_consentiti: non riconosco {', '.join(map(str, sconosciuti))} "
-                          "(usa i codici a due lettere, es. IT, CH, GB, oppure +39)")
-        if not self.tipi:
-            avvisi.append("tipi_consentiti è vuoto: nessun numero potrà essere chiamato")
+            avvisi.append(f"paesi_consentiti: non riconosco {', '.join(sconosciuti)} (usa i codici a due "
+                          "lettere come IT, CH, GB o un prefisso come +39, eventualmente seguiti dai tipi: GB:fisso)")
+        vuote = [r.testo for r in self.regole if not r.tipi]
+        if vuote:
+            avvisi.append(f"paesi_consentiti: nessun tipo di numero valido per {', '.join(vuote)} "
+                          "(tipi possibili: fisso, cellulare, numero_verde, costo_condiviso, voip)")
         return avvisi
 
 
@@ -84,18 +125,20 @@ def normalizza(numero: str, regole: RegoleNumeri | None = None) -> str:
     if not phonenumbers.is_valid_number(n):
         raise NumeroNonValido(f"Il numero '{numero}' non è un numero di telefono valido.")
 
-    if n.country_code not in regole.prefissi:
-        consentiti = ", ".join(f"+{p}" for p in sorted(regole.prefissi)) or "nessuno"
-        raise NumeroNonValido(f"Il numero '{numero}' è del prefisso +{n.country_code}, che non è "
-                              f"tra quelli consentiti ({consentiti}): vedi l'opzione paesi_consentiti.")
-
     tipo = phonenumbers.number_type(n)
     if tipo == Tipo.PREMIUM_RATE:
         raise NumeroNonValido(f"Il numero '{numero}' è a tariffa maggiorata: non si può chiamare.")
-    if not TIPI.get(tipo, set()) & regole.tipi:
+
+    regione = phonenumbers.region_code_for_number(n) or f"+{n.country_code}"
+    valide = [r for r in regole.regole if r.vale_per(n)]
+    if not valide:
+        raise NumeroNonValido(f"Il numero '{numero}' è di {regione} (+{n.country_code}), che non è tra i paesi "
+                              f"consentiti ({regole.descrizione()}): vedi l'opzione paesi_consentiti.")
+    tipi = set().union(*(r.tipi for r in valide))
+    if not TIPI.get(tipo, set()) & tipi:
         nome = NOMI_TIPI.get(tipo) or "/".join(sorted(TIPI.get(tipo, {"di tipo sconosciuto"})))
-        raise NumeroNonValido(f"Il numero '{numero}' è {nome}: non è tra i tipi consentiti "
-                              f"({', '.join(sorted(regole.tipi)) or 'nessuno'}), vedi l'opzione tipi_consentiti.")
+        raise NumeroNonValido(f"Il numero '{numero}' è {nome}: per {regione} sono consentiti solo "
+                              f"{', '.join(sorted(tipi)) or 'nessun tipo'} (opzioni paesi_consentiti e tipi_consentiti).")
 
     if phonenumbers.region_code_for_number(n) == regole.paese or (
             n.country_code == phonenumbers.country_code_for_region(regole.paese)):

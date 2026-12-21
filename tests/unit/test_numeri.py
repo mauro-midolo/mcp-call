@@ -48,7 +48,9 @@ def test_messaggi_spiegano_il_motivo():
 def test_estero_consentito_si_compone_con_il_prefisso_internazionale():
     r = RegoleNumeri("IT", ["IT", "GB", "+1"], ["fisso", "cellulare"])
     assert normalizza("+44 20 7946 0000", r) == "00442079460000"
-    assert normalizza("+44 7911 123456", r) == "00447911123456"    # +44 anche per Guernsey
+    assert normalizza("+44 7400 123456", r) == "00447400123456"    # cellulare britannico
+    with pytest.raises(NumeroNonValido):
+        normalizza("+44 7911 123456", r)                           # Guernsey: +44 ma non è GB
     assert normalizza("+1 212 555 0123", r) == "0012125550123"     # fisso o cellulare (USA)
     assert normalizza("051 123456", r) == "051123456"
     with pytest.raises(NumeroNonValido):
@@ -76,7 +78,7 @@ def test_opzioni_sbagliate_segnalate():
     r = RegoleNumeri("it", ["IT", "Italia", "+41"], [])
     assert r.paese == "IT" and r.prefissi == {39, 41}
     avvisi = r.problemi()
-    assert any("Italia" in a for a in avvisi) and any("tipi_consentiti" in a for a in avvisi)
+    assert any("Italia" in a for a in avvisi) and any("nessun tipo" in a for a in avvisi)
 
 
 def test_stesso_numero_in_formati_diversi():
@@ -86,3 +88,25 @@ def test_stesso_numero_in_formati_diversi():
     assert not stesso_numero("051 123456", "51123456")      # lo zero iniziale conta
     assert not stesso_numero("3409315196", "")
     assert not stesso_numero("3409315196", "3409315197")
+
+
+OFFERTA_CASA = ["IT"] + [f"{p}:fisso" for p in
+                         "AD AT BE DK FI FR DE GR IE LU MC NL NO PT ES SE CH GB US CA".split()]
+
+
+def test_offerta_italia_tutto_estero_solo_fissi():
+    r = RegoleNumeri("IT", OFFERTA_CASA, ["fisso", "cellulare"])
+    assert normalizza("347 123 4567", r) == "3471234567"                 # cellulare italiano
+    assert normalizza("051 123456", r) == "051123456"                    # fisso italiano
+    assert normalizza("+44 20 7946 0000", r) == "00442079460000"         # fisso britannico
+    assert normalizza("+33 1 42 68 53 00", r) == "0033142685300"         # fisso francese
+    with pytest.raises(NumeroNonValido, match="per GB sono consentiti solo fisso"):
+        normalizza("+44 7400 123456", r)                                 # cellulare britannico: si paga
+    with pytest.raises(NumeroNonValido, match="per FR sono consentiti solo fisso"):
+        normalizza("+33 6 12 34 56 78", r)                               # cellulare francese
+    with pytest.raises(NumeroNonValido, match="paesi consentiti"):
+        normalizza("+48 22 123 45 67", r)                                # Polonia: non nell'offerta
+    with pytest.raises(NumeroNonValido, match="paesi consentiti"):
+        normalizza("+1 876 555 0123", r)                                 # Giamaica: +1 ma non è US/CA
+    assert normalizza("+1 212 555 0123", r) == "0012125550123"           # USA: fisso o cellulare
+    assert not r.problemi()

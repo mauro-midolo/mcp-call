@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+- Tipi di numero per paese: in `paesi_consentiti` si può scrivere `GB:fisso` per
+  ammettere solo i fissi di quel paese. Così si descrive un'offerta come "Italia fissi e
+  cellulari, estero solo fissi". I paesi scritti senza tipi usano `tipi_consentiti`.
+- Un codice di paese ora vale solo per quel paese: `GB` non include più Guernsey,
+  Jersey e Isola di Man, e `US` non include i Caraibi che usano il +1. Per ammettere
+  tutti i paesi di un prefisso si scrive il prefisso (`+44`).
+- All'avvio il log elenca paese per paese i tipi ammessi.
+
 ## 0.5.1
 
 - Telefonate al proprietario: se il numero chiamato è il tuo (`telefono_richiamata`),

@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"  # la stessa di Ubuntu 24.04 nell'add-on
-      - run: pip install -r telefonista_ai/requirements.txt pytest
+      - run: pip install -r telefonista_ai/requirements.txt pytest pyyaml
       - run: python -m py_compile telefonista_ai/app/*.py tests/harness.py
       - run: python -m pytest -q tests/unit
 

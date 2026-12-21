@@ -13,7 +13,7 @@ from aiohttp import web
 log = logging.getLogger("telefonista.mcp")
 
 VERSIONI = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
-VERSIONE_SERVER = "0.5.0"
+VERSIONE_SERVER = "0.6.0"
 # Percorso con il nome del servizio, sulla porta dedicata (mai sul percorso principale di Home Assistant).
 PERCORSO = "/telefonista-ai/mcp"
 

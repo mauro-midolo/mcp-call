@@ -44,8 +44,8 @@ L'assistente si presenta sempre come "assistente virtuale di <nome_cliente>".
 | `nome_cliente` | Nome con cui l'assistente si presenta |
 | `telefono_richiamata` | Facoltativo: numero da lasciare se chiedono un recapito |
 | `paese` | Paese della tua linea, codice a due lettere (`IT`, `CH`, `DE`, `GB`…). I numeri senza prefisso internazionale sono di questo paese |
-| `paesi_consentiti` | Paesi che si possono chiamare: codici (`IT`, `CH`…) o prefissi (`+39`, `+41`…). Di base solo `IT` |
-| `tipi_consentiti` | Tipi di numero: `fisso`, `cellulare`, `numero_verde`, `costo_condiviso`, `voip`. Di base fisso e cellulare |
+| `paesi_consentiti` | Paesi che si possono chiamare: codici (`IT`, `CH`…) o prefissi (`+39`, `+41`…), anche con i tipi ammessi solo per quel paese (`GB:fisso`). Di base solo `IT` |
+| `tipi_consentiti` | Tipi di numero per i paesi scritti senza tipi: `fisso`, `cellulare`, `numero_verde`, `costo_condiviso`, `voip`. Di base fisso e cellulare |
 | `token_api` | Token Bearer per MCP e API (almeno 16 caratteri) |
 | `webhook_id` | Facoltativo: webhook di HA che riceve l'esito a fine chiamata |
 | `secondi_squillo` | Quanto lasciar squillare (15–90) |
@@ -78,27 +78,42 @@ Il numero viene controllato con libphonenumber, la libreria di Google usata da
 Android, che conosce i piani di numerazione di tutti i paesi. Passa solo se:
 
 1. è un numero valido;
-2. il suo prefisso internazionale è in `paesi_consentiti`;
-3. il suo tipo (fisso, cellulare, numero verde…) è in `tipi_consentiti`.
+2. il suo paese è in `paesi_consentiti`;
+3. il suo tipo (fisso, cellulare, numero verde…) è tra quelli ammessi per quel
+   paese: quelli scritti dopo i due punti (`GB:fisso`) oppure, se non ce ne sono,
+   quelli di `tipi_consentiti`.
+
+Un codice a due lettere vale solo per quel paese: `GB` è il Regno Unito, non
+Guernsey o Jersey, e `US` sono gli Stati Uniti, non i Caraibi che usano anch'essi
+il +1 (alcuni sono noti per le truffe "squillo e richiama"). Un prefisso come `+44`
+vale invece per tutti i paesi che lo usano.
 
 **Sempre vietati**, qualunque cosa ci sia nelle opzioni: numeri di emergenza
 (112, 113, 118, 999, 911…), numeri a tariffa maggiorata (899, 892…), numeri
 non validi. Se Muse chiede un numero non ammesso riceve un errore che spiega quale
 opzione lo blocca.
 
-Esempio per chi chiama anche Svizzera e Regno Unito e vuole i numeri verdi:
+Esempio di un'offerta tipica: in Italia fissi e cellulari, all'estero solo i
+fissi dei paesi inclusi (i cellulari stranieri si pagano):
 
 ```yaml
 paese: IT
 paesi_consentiti:
   - IT
-  - CH
-  - GB
+  - FR:fisso
+  - DE:fisso
+  - ES:fisso
+  - CH:fisso
+  - GB:fisso
+  - US:fisso
+  - CA:fisso
 tipi_consentiti:
   - fisso
   - cellulare
-  - numero_verde
 ```
+
+Attenzione a Stati Uniti e Canada: lì fissi e cellulari hanno numeri dello stesso
+tipo e non si possono distinguere, quindi con `US:fisso` passano anche i cellulari.
 
 Le chiamate internazionali possono costare care e non sempre sono incluse nel
 piano della linea; alcuni prefissi esteri vengono usati per truffe a pagamento.
